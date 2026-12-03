@@ -2130,6 +2130,23 @@ async function loadHousekeepingMonth(monthKey){
 
 
 
+/* Airbnb: until 02.12.2026 Previo returned the host payout (net), so +15.5% commission was added.
+   From reservations created 03.12.2026 the Previo channel manager returns the guest-paid price. */
+const AIRBNB_GROSS_PRICE_FROM='2026-12-03';
+function normalizeIsoDate(raw){
+  const s=String(raw||'').replace(/^'/,'').trim();
+  let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if(m)return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+  m=s.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})/);
+  if(m)return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+  return '';
+}
+function isAirbnbNetPriceRow(kanal,dataRez){
+  if(!String(kanal||'').toLowerCase().includes('airbnb'))return false;
+  const created=normalizeIsoDate(dataRez);
+  return !created||created<AIRBNB_GROSS_PRICE_FROM;
+}
+
 /* PREVIO LOADER */
 async function loadPrevioMonth(monthKey){
   const{previoApiKey,previoSpreadsheetId,previoSheet,previoStartRow,previoEndRow}=CONFIG;
@@ -2170,9 +2187,9 @@ async function loadPrevioMonth(monthKey){
         cena:    (()=>{
           const kanal=v(7,i);
           const cenaNetto=n(8,i);
-          return kanal.toLowerCase().includes('airbnb')?Math.round(cenaNetto/0.845*100)/100:cenaNetto;
+          return isAirbnbNetPriceRow(kanal,v(2,i))?Math.round(cenaNetto/0.845*100)/100:cenaNetto;
         })(),
-        cenaNetto: v(7,i).toLowerCase().includes('airbnb')?n(8,i):null,
+        cenaNetto: isAirbnbNetPriceRow(v(7,i),v(2,i))?n(8,i):null,
         status:  statusId,
         gosc:    v(10,i),
         kraj:    v(11,i),
@@ -10785,7 +10802,7 @@ function getOtvNewReservationFinancials(row){
     return{channel,gross,cost,net,commission,transactionFee};
   }
   if(channel==='Airbnb'){
-    const net=Number(row?.cenaNetto||0)?Number(row.cenaNetto):Math.round((gross/1.155)*100)/100;
+    const net=Number(row?.cenaNetto||0)?Number(row.cenaNetto):Math.round((gross*0.845)*100)/100;
     const cost=Math.round((gross-net)*100)/100;
     return{channel,gross,cost,net,commission:cost,transactionFee:0};
   }
@@ -11652,7 +11669,7 @@ function buildAirbnbPayoutView(){
   const isToday2=payoutDate.getTime()===today.getTime();
   const isPast=payoutDate<today;
 
-  // Calculate netto (Airbnb pays netto — cenaNetto if available, else cena/1.155)
+  // Calculate netto (Airbnb pays netto — cenaNetto if available, else cena*0.845)
   const rows=selPeriod.rows.map(r=>{
     const netto=r.cenaNetto!=null?r.cenaNetto:Math.round(r.cena*0.845*100)/100;
     return{...r,netto};
