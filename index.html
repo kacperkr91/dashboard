@@ -16991,7 +16991,7 @@ function omRows_(){
     const rows=Array.isArray(month)?month:(Array.isArray(month?.rows)?month.rows:[]);
     rows.forEach(r=>{
       if(r.cancelled||!r.dataOdKey||!r.dataDoKey)return;
-      if(r.dataOdKey<today||r.dataOdKey>end)return;
+      if(r.dataDoKey<=today||r.dataOdKey>end)return;   // trwające (np. od grudnia) też
       if(r.dataDoKey<=OM_START_KEY)return;           // pobyt w całości przed 2027
       const k=omKey_(r.resId,r.apt);
       if(seen.has(k))return;
@@ -17140,13 +17140,13 @@ function buildOplataView(){
           <button class="btn-icon" title="Nowy link (np. inna liczba osób)" onclick="omGenerate_(${a1},${a2},true)">⟳</button>`;
       }
       return`<tr style="border-top:1px solid var(--border)">
-        <td style="padding:8px 6px;font-weight:700;white-space:nowrap">${escapeHtml(r.apt)}</td>
-        <td style="padding:8px 6px">${escapeHtml(r.gosc||'—')}<div style="font-size:11px;color:var(--text-muted)">${escapeHtml(r.kanal||'')}${airbnb?' · link wklej w czacie Airbnb':''} · <span style="cursor:pointer" title="Kopiuj nr rezerwacji" onclick="copyTextToClipboard(${a1})">#${escapeHtml(r.resId)}</span></div></td>
+        <td style="padding:8px 6px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escapeHtml(r.apt)}">${escapeHtml(r.apt)}</td>
+        <td style="padding:8px 6px;overflow:hidden;text-overflow:ellipsis">${escapeHtml(r.gosc||'—')}<div style="font-size:11px;color:var(--text-muted)">${escapeHtml(r.kanal||'')}${airbnb?' · link wklej w czacie Airbnb':''} · <span style="cursor:pointer" title="Kopiuj nr rezerwacji" onclick="copyTextToClipboard(${a1})">#${escapeHtml(r.resId)}</span></div></td>
         <td style="padding:8px 6px;white-space:nowrap;font-size:13px">${fmtDay(r.dataOdKey)} → ${fmtDay(r.dataDoKey)}<div style="font-size:11px;color:var(--text-muted)">${noce} noc${noce===1?'':noce<5?'e':'y'} płatne</div></td>
         <td style="padding:8px 6px;white-space:nowrap">${locked?`<b>${Number(it.osoby)||osoby}</b>`:`<input type="number" min="0" value="${osoby}" style="width:52px;padding:4px;border:1px solid var(--border);border-radius:6px" onchange="omSetOsoby_(${a1},${a2},this.value)">`} os.</td>
         <td style="padding:8px 6px;font-weight:700;white-space:nowrap">${(Number(kwota)||0).toFixed(2).replace('.',',')} zł</td>
         <td style="padding:8px 6px"><span style="background:${st.bg};color:${st.fg};font-size:11px;font-weight:700;padding:3px 8px;border-radius:10px;white-space:nowrap">${st.label}</span></td>
-        <td style="padding:8px 6px;text-align:right;white-space:nowrap">${actions}</td>
+        <td style="padding:8px 6px;text-align:right;white-space:nowrap"><div style="display:inline-flex;gap:6px;align-items:center;justify-content:flex-end">${actions}</div></td>
       </tr>`;
     }).join('');
     return`<div class="grid-card" style="padding:12px 14px;margin-bottom:12px">
@@ -17154,7 +17154,9 @@ function buildOplataView(){
         <b style="font-size:14px">${fmtDay(day)}</b>
         <span style="font-size:12px;color:var(--text-muted)">opłacone ${paidN}/${list.length}</span>
       </div>
-      <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px">${rowsHtml}</table></div>
+      <div style="overflow-x:auto"><table style="width:100%;min-width:980px;table-layout:fixed;border-collapse:collapse;font-size:13px">
+        <colgroup><col style="width:170px"><col><col style="width:150px"><col style="width:90px"><col style="width:90px"><col style="width:110px"><col style="width:290px"></colgroup>
+        ${rowsHtml}</table></div>
     </div>`;
   }).join('');
   return head+sections;
