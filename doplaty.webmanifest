@@ -1,0 +1,15 @@
+{
+  "id": "./doplaty.html",
+  "name": "OTV Dopłaty",
+  "short_name": "Dopłaty",
+  "start_url": "./doplaty.html",
+  "scope": "./doplaty",
+  "display": "standalone",
+  "background_color": "#f1f5f9",
+  "theme_color": "#0f766e",
+  "lang": "pl",
+  "icons": [
+    { "src": "icon-dp-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-dp-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

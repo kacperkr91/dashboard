@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>OTV Dopłaty</title>
+<link rel="manifest" href="doplaty.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-dp-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon-dp.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dopłaty">
+<meta name="theme-color" content="#0f766e">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:#f1f5f9;color:#0f172a}
+  header{position:sticky;top:0;z-index:5;background:#0f766e;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}
+  header h1{font-size:17px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
+  .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .seg{display:flex;background:rgba(255,255,255,.18);border-radius:10px;padding:3px}
+  .seg button{border:0;background:transparent;color:#fff;padding:7px 12px;border-radius:8px;font-size:14px}
+  .seg button.on{background:#fff;color:#0f766e;font-weight:700}
+  .hb{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:10px;padding:7px 11px;font-size:15px}
+  input[type=date].hd{border:0;border-radius:10px;padding:6px 8px;font-size:14px;background:#fff;color:#0f172a}
+  .search{width:100%;margin-top:8px;border:0;border-radius:10px;padding:10px 12px;font-size:15px}
+  main{padding:10px 10px calc(30px + env(safe-area-inset-bottom))}
+  .info{font-size:13px;color:#475569;margin:2px 4px 10px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .card{background:#fff;border-radius:12px;padding:12px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+  .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+  .apt{font-weight:700}
+  .sub{font-size:12px;color:#64748b;margin-top:2px}
+  .btn{border:1px solid #cbd5e1;background:#fff;border-radius:9px;padding:8px 12px;font-size:14px;color:#0f172a}
+  .btn.pri{background:#0f766e;border-color:#0f766e;color:#fff;font-weight:600}
+  .chip{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:9px;margin-top:8px}
+  .chip .l1{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+  .chip .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px}
+  .badge{font-size:11px;font-weight:700;padding:3px 8px;border-radius:10px;white-space:nowrap}
+  .form{border:1.5px solid #0f766e;background:#f0fdfa;border-radius:12px;padding:10px;margin-top:10px}
+  .form label{font-size:12px;color:#334155;display:block}
+  .form input{width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:9px;font-size:15px;margin-top:3px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+  .types{display:flex;gap:6px;flex-wrap:wrap}
+  .types button{flex:1;font-size:13px;padding:8px 6px}
+  .types button.on{background:#0f766e;color:#fff;border-color:#0f766e}
+  .presets{display:flex;gap:6px;margin-top:6px}
+  .empty{text-align:center;color:#64748b;padding:40px 10px}
+  .err{color:#b91c1c}
+  .cfg{max-width:480px;margin:30px auto;background:#fff;border-radius:12px;padding:16px}
+  .cfg input{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:9px;margin:4px 0 12px;font-size:15px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const PRESETS={early:{label:'Early check-in',hours:{'14:00':50,'13:00':100},def:'14:00'},
+               late:{label:'Late check-out',hours:{'12:00':50,'13:00':100},def:'12:00'},
+               inne:{label:'Inne',hours:{},def:''}};
+const LS_DATA='dp_app_cache_v1';
+const pad=n=>String(n).padStart(2,'0');
+const dk=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const fd=k=>{const m=String(k||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${m[3]}.${m[2]}`:k;};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const arg=v=>esc(JSON.stringify(String(v??'')));
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l');
+const cfg=()=>({url:localStorage.getItem('om_url')||'',key:localStorage.getItem('om_key')||''});
+
+const S={mode:'in',day:dk(new Date()),q:'',form:null,busy:false,resv:[],items:[],loading:false,checking:false,error:'',ts:0};
+try{const c=JSON.parse(localStorage.getItem(LS_DATA)||'null');if(c){S.resv=c.resv||[];S.items=c.items||[];S.ts=c.ts||0;}}catch(e){}
+
+async function call(action,params={}){
+  const{url,key}=cfg();
+  const q=new URLSearchParams({action,k:key,...params});
+  const r=await fetch(`${url}?${q}`);const d=await r.json();
+  if(d.error)throw new Error(d.error==='unauthorized'?'Zły klucz':d.error);
+  return d;
+}
+function save(){try{localStorage.setItem(LS_DATA,JSON.stringify({resv:S.resv,items:S.items,ts:Date.now()}));}catch(e){}}
+async function boot(){
+  S.loading=true;S.error='';render();
+  try{
+    const d=await call('dpBoot');
+    S.resv=d.resv||[];S.items=d.items||[];S.ts=Date.now();save();
+  }catch(e){S.error=e.message||'Błąd';}
+  S.loading=false;render();
+  checkPayments();
+}
+async function checkPayments(){
+  if(!S.items.some(i=>i.status==='PENDING'))return;
+  S.checking=true;render();
+  try{const d=await call('dpCheck');S.items=d.items||[];save();}catch(e){}
+  S.checking=false;render();
+}
+const rows=()=>S.resv.map(a=>({resId:a[0],apt:a[1],gosc:a[2],kanal:a[3],od:a[4],do:a[5],osoby:a[6]}));
+const findRow=(rez,apt)=>rows().find(r=>r.resId===rez&&r.apt===apt);
+function autoOpis(r,f){
+  if(f.typ==='inne')return`${f.wlasny||''}${f.wlasny?' – ':''}${r.apt}, rez. ${r.resId}`;
+  return`${PRESETS[f.typ].label} ${f.godz} – ${r.apt}, rez. ${r.resId} (${fd(f.typ==='early'?r.od:r.do)})`;
+}
+function setMode(m){S.mode=m;S.form=null;render();}
+function shift(n){const d=new Date(S.day+'T00:00:00');d.setDate(d.getDate()+n);S.day=dk(d);S.form=null;render();}
+function setDay(v){if(v){S.day=v;S.form=null;render();}}
+let qt=null;
+function setQ(v){S.q=v;clearTimeout(qt);qt=setTimeout(()=>{render();const el=document.getElementById('q');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},200);}
+function openForm(rez,apt){
+  const typ=S.mode==='out'?'late':'early',p=PRESETS[typ];
+  S.form={rez,apt,typ,godz:p.def,kwota:p.hours[p.def]??'',opis:'',opisEdited:false,wlasny:''};
+  const r=findRow(rez,apt);if(r)S.form.opis=autoOpis(r,S.form);render();
+}
+function closeForm(){S.form=null;render();}
+function setTyp(t){const f=S.form,p=PRESETS[t];f.typ=t;f.godz=p.def;f.kwota=p.hours[p.def]??'';const r=findRow(f.rez,f.apt);if(r&&!f.opisEdited)f.opis=autoOpis(r,f);render();}
+function setGodz(v){
+  const f=S.form;f.godz=v;const pr=PRESETS[f.typ].hours[v];if(pr!==undefined)f.kwota=pr;
+  const r=findRow(f.rez,f.apt);if(r&&!f.opisEdited)f.opis=autoOpis(r,f);
+  const g=document.getElementById('fg');if(g)g.value=v;
+  const k=document.getElementById('fk');if(k&&pr!==undefined)k.value=pr;
+  const o=document.getElementById('fo');if(o&&!f.opisEdited)o.value=f.opis;
+}
+function setW(v){const f=S.form;f.wlasny=v;const r=findRow(f.rez,f.apt);if(r&&!f.opisEdited){f.opis=autoOpis(r,f);const o=document.getElementById('fo');if(o)o.value=f.opis;}}
+function setK(v){S.form.kwota=v;}
+function setO(v){S.form.opis=v;S.form.opisEdited=true;}
+async function submit(){
+  const f=S.form,r=findRow(f.rez,f.apt);if(!r)return;
+  const kw=parseFloat(String(f.kwota).replace(',','.'));
+  if(!(kw>0))return alert('Podaj kwotę.');
+  if(!String(f.opis||'').trim())return alert('Podaj opis.');
+  S.busy=true;render();
+  try{
+    const d=await call('dpCreate',{rez:r.resId,apt:r.apt,gosc:r.gosc,typ:f.typ,godz:f.typ==='inne'?'':f.godz,kwota:String(kw),opis:f.opis.trim()});
+    S.items.push(d.item);save();S.form=null;
+  }catch(e){alert('Nie udało się: '+e.message);}
+  S.busy=false;render();
+}
+const item=id=>S.items.find(i=>i.id===id);
+function copyLink(id,btn){
+  const it=item(id);if(!it)return;
+  const done=()=>{const t=btn.textContent;btn.textContent='Skopiowano';setTimeout(()=>btn.textContent=t,1200);};
+  if(navigator.clipboard)navigator.clipboard.writeText(it.link).then(done).catch(()=>prompt('Skopiuj:',it.link));else prompt('Skopiuj:',it.link);
+}
+function share(id){
+  const it=item(id);if(!it)return;
+  const text=`${it.opis}: ${(+it.kwota||0).toFixed(2)} PLN. Payment link / Link do płatności:`;
+  navigator.share({title:it.opis,text,url:it.link}).catch(()=>{});
+}
+async function sent(id,on){
+  try{const d=await call('dpSent',{id,v:on?'1':'0'});S.items=S.items.map(x=>x.id===id?d.item:x);save();}catch(e){alert(e.message);}
+  render();
+}
+function status(it){
+  if(it.status==='PAID')return['Opłacone','#dcfce7','#166534','paid'];
+  if(it.status&&it.status!=='PENDING')return[it.status==='EXPIRED'?'Wygasło':'Nieudane','#fee2e2','#991b1b','failed'];
+  if(it.sentAt)return['Wysłano','#fef3c7','#92400e','sent'];
+  return['Nie wysłano','#e0e7ff','#3730a3','todo'];
+}
+function saveCfg(){
+  const u=document.getElementById('cu').value.trim(),k=document.getElementById('ck').value.trim();
+  if(!u||!k)return alert('Podaj URL i klucz.');
+  localStorage.setItem('om_url',u);localStorage.setItem('om_key',k);boot();
+}
+function resetCfg(){if(confirm('Zmienić URL / klucz?')){localStorage.removeItem('om_url');localStorage.removeItem('om_key');render();}}
+
+function render(){
+  const app=document.getElementById('app');
+  if(!cfg().url||!cfg().key){
+    app.innerHTML=`<div class="cfg"><h3 style="margin-top:0">OTV Dopłaty — konfiguracja</h3>
+      <p style="font-size:13px;color:#475569">Ten sam URL i klucz co w zakładce Opłata miejscowa (arkusz „Opłata miejscowa” → menu → Konfiguracja: klucz dla dashboardu).</p>
+      <label>URL aplikacji (…/exec)</label><input id="cu" placeholder="https://script.google.com/macros/s/…/exec">
+      <label>Klucz</label><input id="ck" type="password">
+      <button class="btn pri" onclick="saveCfg()">Zapisz</button></div>`;
+    return;
+  }
+  const q=norm(S.q.trim());
+  let list;
+  if(q){list=rows().filter(r=>norm(`${r.gosc} ${r.resId} ${r.apt}`).includes(q)).sort((a,b)=>b.od.localeCompare(a.od)).slice(0,50);}
+  else{const f=S.mode==='out'?'do':'od';list=rows().filter(r=>r[f]===S.day).sort((a,b)=>a.apt.localeCompare(b.apt,'pl',{numeric:true}));}
+  const by={};S.items.forEach(it=>{(by[it.rez+'|'+it.apt]=by[it.rez+'|'+it.apt]||[]).push(it);});
+  const d=new Date(S.day+'T00:00:00');
+  const dn=['nd','pn','wt','śr','cz','pt','sb'][d.getDay()];
+  const isToday=S.day===dk(new Date());
+  const cards=list.map(r=>{
+    const a1=arg(r.resId),a2=arg(r.apt);
+    const its=(by[r.resId+'|'+r.apt]||[]).slice().sort((x,y)=>String(x.createdAt).localeCompare(String(y.createdAt)));
+    const chips=its.map(it=>{
+      const[l,bg,fg,key]=status(it);const ai=arg(it.id);
+      const acts=key==='paid'?`<span style="font-size:12px;color:#166534">zapłacono ${fd(it.paidAt)} ${String(it.paidAt).slice(11,16)}</span>`:key==='failed'?'':
+        `${navigator.share?`<button class="btn pri" onclick="share(${ai})">Udostępnij</button>`:''}<button class="btn" onclick="copyLink(${ai},this)">Kopiuj</button>${key==='todo'?`<button class="btn" onclick="sent(${ai},true)">✓ Wysłano</button>`:`<button class="btn" onclick="sent(${ai},false)">↺</button>`}`;
+      return`<div class="chip"><div class="l1"><span>${esc(it.opis)}</span><b style="white-space:nowrap">${(+it.kwota||0).toFixed(2).replace('.',',')} zł</b></div>
+        <div class="acts"><span class="badge" style="background:${bg};color:${fg};align-self:center;margin-right:auto">${l}</span>${acts}</div></div>`;
+    }).join('');
+    let form='';
+    const f=S.form;
+    if(f&&f.rez===r.resId&&f.apt===r.apt){
+      const p=PRESETS[f.typ];
+      form=`<div class="form">
+        <div class="types">${['early','late','inne'].map(t=>`<button class="btn ${f.typ===t?'on':''}" onclick="setTyp('${t}')">${PRESETS[t].label}</button>`).join('')}</div>
+        ${f.typ==='inne'?`<label style="margin-top:8px">Za co<input value="${esc(f.wlasny)}" oninput="setW(this.value)" placeholder="np. dodatkowe sprzątanie"></label>`:
+          `<div class="presets">${Object.entries(p.hours).map(([h,v])=>`<button class="btn" style="flex:1" onclick="setGodz('${h}')">${h} · ${v} zł</button>`).join('')}</div>`}
+        <div class="grid2">
+          ${f.typ==='inne'?'':`<label>Godzina<input id="fg" type="time" step="900" value="${f.godz}" onchange="setGodz(this.value)"></label>`}
+          <label>Kwota (zł)<input id="fk" type="number" inputmode="decimal" value="${f.kwota}" oninput="setK(this.value)"></label>
+        </div>
+        <label>Opis (widzi gość)<input id="fo" value="${esc(f.opis)}" oninput="setO(this.value)"></label>
+        <div class="row" style="justify-content:flex-end;margin-top:10px">
+          <button class="btn" onclick="closeForm()">Anuluj</button>
+          <button class="btn pri" ${S.busy?'disabled':''} onclick="submit()">${S.busy?'Generuję…':'Generuj link'}</button>
+        </div></div>`;
+    }
+    return`<div class="card"><div class="top"><div><div><span class="apt">${esc(r.apt)}</span> · ${esc(r.gosc||'—')}</div>
+      <div class="sub">${esc(r.kanal)} · #${esc(r.resId)} · ${fd(r.od)} → ${fd(r.do)}${r.osoby?` · ${r.osoby} os.`:''}</div></div>
+      ${f&&f.rez===r.resId&&f.apt===r.apt?'':`<button class="btn" onclick="openForm(${a1},${a2})">+ Dopłata</button>`}</div>${chips}${form}</div>`;
+  }).join('');
+  const paid=S.items.filter(it=>it.status==='PAID'&&list.some(r=>r.resId===it.rez&&r.apt===it.apt)).reduce((a,it)=>a+(+it.kwota||0),0);
+  app.innerHTML=`<header>
+    <h1><span>Dopłaty</span><span class="row"><button class="hb" onclick="boot()" title="Odśwież">${S.loading||S.checking?'…':'↻'}</button><button class="hb" onclick="resetCfg()">⚙</button></span></h1>
+    <div class="row" style="justify-content:space-between">
+      <div class="seg"><button class="${S.mode==='in'?'on':''}" onclick="setMode('in')">Zameldowania</button><button class="${S.mode==='out'?'on':''}" onclick="setMode('out')">Wymeldowania</button></div>
+      <div class="row"><button class="hb" onclick="shift(-1)">‹</button><input class="hd" type="date" value="${S.day}" onchange="setDay(this.value)"><button class="hb" onclick="shift(1)">›</button>${isToday?'':`<button class="hb" onclick="setDay('${dk(new Date())}')">Dziś</button>`}</div>
+    </div>
+    <input id="q" class="search" type="search" placeholder="Szukaj: nazwisko, imię, nr rezerwacji" value="${esc(S.q)}" oninput="setQ(this.value)">
+  </header>
+  <main>
+    <div class="info"><span>${q?`Wyniki: ${list.length}`:`${S.mode==='out'?'Wymeldowania':'Zameldowania'} · ${dn} ${fd(S.day)} · ${list.length}`}</span>
+      <span>Opłacone: <b style="color:#166534">${paid.toFixed(2).replace('.',',')} zł</b>${S.error?` · <span class="err">⚠ ${esc(S.error)}</span>`:''}</span></div>
+    ${list.length?cards:`<div class="empty">${S.loading&&!S.resv.length?'Ładowanie…':'Brak rezerwacji w tym widoku.'}</div>`}
+  </main>`;
+}
+render();
+if(cfg().url&&cfg().key)boot();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cfg().url&&Date.now()-S.ts>60000)boot();});
+</script>
+</body>
+</html>
