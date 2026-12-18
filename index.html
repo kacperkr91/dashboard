@@ -17252,8 +17252,8 @@ function buildOplataView(){
 /* ── Dopłaty (early check-in / late check-out / inne) — linki SumUp ──
    Backend: ta sama aplikacja internetowa co Opłata miejscowa (zakładka „Dopłaty”). */
 const DP_PRESETS={
-  early:{label:'Early check-in',hours:{'14:00':50,'13:00':100},def:'14:00'},
-  late:{label:'Late check-out',hours:{'12:00':50,'13:00':100},def:'12:00'},
+  early:{label:'Check-in',hours:{'14:00':50,'13:00':100},def:'14:00'},
+  late:{label:'Check-out',hours:{'12:00':50,'13:00':100},def:'12:00'},
   inne:{label:'Inne',hours:{},def:''},
 };
 let _dpCache=null;   // {items:[], loading, checking, error}
@@ -17330,10 +17330,10 @@ function dpSetQ_(v){
 }
 function dpFmtD_(k){const m=String(k||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${m[3]}.${m[2]}`:k;}
 function dpAutoOpis_(r,f){
-  const p=DP_PRESETS[f.typ];
-  if(f.typ==='inne')return`${f.wlasny||''}${f.wlasny?' – ':''}${r.apt}, rez. ${r.resId}`;
+  const who=`${r.apt}${r.gosc?` – ${r.gosc}`:''}, rez. ${r.resId}`;
+  if(f.typ==='inne')return`${f.wlasny||''}${f.wlasny?' – ':''}${who}`;
   const day=f.typ==='early'?r.dataOdKey:r.dataDoKey;
-  return`${p.label} ${f.godz} – ${r.apt}, rez. ${r.resId} (${dpFmtD_(day)})`;
+  return`${DP_PRESETS[f.typ].label} ${dpFmtD_(day)} ${f.godz} – ${who}`;
 }
 function dpOpenForm_(rez,apt){
   const s=dpS_();

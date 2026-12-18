@@ -52,8 +52,8 @@
 <body>
 <div id="app"></div>
 <script>
-const PRESETS={early:{label:'Early check-in',hours:{'14:00':50,'13:00':100},def:'14:00'},
-               late:{label:'Late check-out',hours:{'12:00':50,'13:00':100},def:'12:00'},
+const PRESETS={early:{label:'Check-in',hours:{'14:00':50,'13:00':100},def:'14:00'},
+               late:{label:'Check-out',hours:{'12:00':50,'13:00':100},def:'12:00'},
                inne:{label:'Inne',hours:{},def:''}};
 const LS_DATA='dp_app_cache_v1';
 const pad=n=>String(n).padStart(2,'0');
@@ -93,8 +93,9 @@ async function checkPayments(){
 const rows=()=>S.resv.map(a=>({resId:a[0],apt:a[1],gosc:a[2],kanal:a[3],od:a[4],do:a[5],osoby:a[6],voucher:a[7]||''}));
 const findRow=(rez,apt)=>rows().find(r=>r.resId===rez&&r.apt===apt);
 function autoOpis(r,f){
-  if(f.typ==='inne')return`${f.wlasny||''}${f.wlasny?' – ':''}${r.apt}, rez. ${r.resId}`;
-  return`${PRESETS[f.typ].label} ${f.godz} – ${r.apt}, rez. ${r.resId} (${fd(f.typ==='early'?r.od:r.do)})`;
+  const who=`${r.apt}${r.gosc?` – ${r.gosc}`:''}, rez. ${r.resId}`;
+  if(f.typ==='inne')return`${f.wlasny||''}${f.wlasny?' – ':''}${who}`;
+  return`${PRESETS[f.typ].label} ${fd(f.typ==='early'?r.od:r.do)} ${f.godz} – ${who}`;
 }
 function setMode(m){S.mode=m;S.form=null;render();}
 function shift(n){const d=new Date(S.day+'T00:00:00');d.setDate(d.getDate()+n);S.day=dk(d);S.form=null;render();}
