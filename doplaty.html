@@ -18,7 +18,7 @@
   header h1{font-size:17px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
   .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
   .seg{display:flex;background:rgba(255,255,255,.18);border-radius:10px;padding:3px}
-  .seg button{border:0;background:transparent;color:#fff;padding:7px 12px;border-radius:8px;font-size:14px}
+  .seg button{border:0;background:transparent;color:#fff;padding:7px 10px;border-radius:8px;font-size:14px}
   .seg button.on{background:#fff;color:#0f766e;font-weight:700}
   .hb{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:10px;padding:7px 11px;font-size:15px}
   input[type=date].hd{border:0;border-radius:10px;padding:6px 8px;font-size:14px;background:#fff;color:#0f172a}
@@ -64,7 +64,7 @@ const arg=v=>esc(JSON.stringify(String(v??'')));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l');
 const cfg=()=>({url:localStorage.getItem('om_url')||'',key:localStorage.getItem('om_key')||''});
 
-const S={mode:'in',day:dk(new Date()),q:'',form:null,busy:false,resv:[],items:[],loading:false,checking:false,error:'',ts:0};
+const S={man:{klient:'',opis:'',kwota:''},mode:'in',day:dk(new Date()),q:'',form:null,busy:false,resv:[],items:[],loading:false,checking:false,error:'',ts:0};
 try{const c=JSON.parse(localStorage.getItem(LS_DATA)||'null');if(c){S.resv=c.resv||[];S.items=c.items||[];S.ts=c.ts||0;}}catch(e){}
 
 async function call(action,params={}){
@@ -158,6 +158,41 @@ function saveCfg(){
 }
 function resetCfg(){if(confirm('Zmienić URL / klucz?')){localStorage.removeItem('om_url');localStorage.removeItem('om_key');render();}}
 
+function setMan(k,v){S.man[k]=v;}
+async function submitMan(){
+  const m=S.man;
+  const kw=parseFloat(String(m.kwota).replace(',','.'));
+  if(!String(m.opis).trim())return alert('Wpisz za co.');
+  if(!(kw>0))return alert('Podaj kwotę.');
+  const opis=String(m.opis).trim()+(m.klient.trim()?` – ${m.klient.trim()}`:'');
+  S.busy=true;render();
+  try{
+    const d=await call('dpCreate',{rez:'',apt:'',gosc:m.klient.trim(),typ:'reczna',godz:'',kwota:String(kw),opis});
+    S.items.push(d.item);save();S.man={klient:'',opis:'',kwota:''};
+  }catch(e){alert('Nie udało się: '+e.message);}
+  S.busy=false;render();
+}
+function chipHtml(it){
+  const[l,bg,fg,key]=status(it);const ai=arg(it.id);
+  const acts=key==='paid'?`<span style="font-size:12px;color:#166534">zapłacono ${fd(it.paidAt)} ${String(it.paidAt).slice(11,16)}</span>`:key==='failed'?'':
+    `${navigator.share?`<button class="btn pri" onclick="share(${ai})">Udostępnij</button>`:''}<button class="btn" onclick="copyLink(${ai},this)">Kopiuj</button>${key==='todo'?`<button class="btn" onclick="sent(${ai},true)">✓ Wysłano</button>`:`<button class="btn" onclick="sent(${ai},false)">↺</button>`}`;
+  return`<div class="chip"><div class="l1"><span>${esc(it.opis)}</span><b style="white-space:nowrap">${(+it.kwota||0).toFixed(2).replace('.',',')} zł</b></div>
+    <div class="acts"><span class="badge" style="background:${bg};color:${fg};align-self:center;margin-right:auto">${l}</span>${acts}</div></div>`;
+}
+function renderManual(){
+  const m=S.man;
+  const list=S.items.filter(it=>!it.rez).slice().sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
+  const paid=list.filter(it=>it.status==='PAID').reduce((a,it)=>a+(+it.kwota||0),0);
+  return`<div class="card"><div class="apt" style="margin-bottom:6px">Nowa płatność (bez rezerwacji)</div>
+      <div class="form" style="margin-top:0">
+        <label>Klient (opcjonalnie)<input value="${esc(m.klient)}" oninput="setMan('klient',this.value)" placeholder="np. Jan Kowalski"></label>
+        <label style="margin-top:8px">Za co (widzi klient)<input value="${esc(m.opis)}" oninput="setMan('opis',this.value)" placeholder="np. Nocleg 20–22.12, Apt 32c"></label>
+        <div class="grid2"><label>Kwota (zł)<input type="number" inputmode="decimal" value="${esc(m.kwota)}" oninput="setMan('kwota',this.value)"></label><span></span></div>
+        <div class="row" style="justify-content:flex-end"><button class="btn pri" ${S.busy?'disabled':''} onclick="submitMan()">${S.busy?'Generuję…':'Generuj link'}</button></div>
+      </div></div>
+    <div class="info"><span>Płatności ręczne: ${list.length}</span><span>Opłacone: <b style="color:#166534">${paid.toFixed(2).replace('.',',')} zł</b></span></div>
+    ${list.length?`<div class="card">${list.map(it=>chipHtml(it)+(it.createdAt?`<div class="sub" style="text-align:right">utworzono ${fd(it.createdAt)} ${String(it.createdAt).slice(11,16)}</div>`:'')).join('')}</div>`:'<div class="empty">Brak płatności ręcznych.</div>'}`;
+}
 function render(){
   const app=document.getElementById('app');
   if(!cfg().url||!cfg().key){
@@ -179,13 +214,7 @@ function render(){
   const cards=list.map(r=>{
     const a1=arg(r.resId),a2=arg(r.apt);
     const its=(by[r.resId+'|'+r.apt]||[]).slice().sort((x,y)=>String(x.createdAt).localeCompare(String(y.createdAt)));
-    const chips=its.map(it=>{
-      const[l,bg,fg,key]=status(it);const ai=arg(it.id);
-      const acts=key==='paid'?`<span style="font-size:12px;color:#166534">zapłacono ${fd(it.paidAt)} ${String(it.paidAt).slice(11,16)}</span>`:key==='failed'?'':
-        `${navigator.share?`<button class="btn pri" onclick="share(${ai})">Udostępnij</button>`:''}<button class="btn" onclick="copyLink(${ai},this)">Kopiuj</button>${key==='todo'?`<button class="btn" onclick="sent(${ai},true)">✓ Wysłano</button>`:`<button class="btn" onclick="sent(${ai},false)">↺</button>`}`;
-      return`<div class="chip"><div class="l1"><span>${esc(it.opis)}</span><b style="white-space:nowrap">${(+it.kwota||0).toFixed(2).replace('.',',')} zł</b></div>
-        <div class="acts"><span class="badge" style="background:${bg};color:${fg};align-self:center;margin-right:auto">${l}</span>${acts}</div></div>`;
-    }).join('');
+    const chips=its.map(chipHtml).join('');
     let form='';
     const f=S.form;
     if(f&&f.rez===r.resId&&f.apt===r.apt){
@@ -212,15 +241,15 @@ function render(){
   app.innerHTML=`<header>
     <h1><span>Dopłaty</span><span class="row"><button class="hb" onclick="boot()" title="Odśwież">${S.loading||S.checking?'…':'↻'}</button><button class="hb" onclick="resetCfg()">⚙</button></span></h1>
     <div class="row" style="justify-content:space-between">
-      <div class="seg"><button class="${S.mode==='in'?'on':''}" onclick="setMode('in')">Zameldowania</button><button class="${S.mode==='out'?'on':''}" onclick="setMode('out')">Wymeldowania</button></div>
-      <div class="row"><button class="hb" onclick="shift(-1)">‹</button><input class="hd" type="date" value="${S.day}" onchange="setDay(this.value)"><button class="hb" onclick="shift(1)">›</button>${isToday?'':`<button class="hb" onclick="setDay('${dk(new Date())}')">Dziś</button>`}</div>
+      <div class="seg"><button class="${S.mode==='in'?'on':''}" onclick="setMode('in')">Zameldowania</button><button class="${S.mode==='out'?'on':''}" onclick="setMode('out')">Wymeldowania</button><button class="${S.mode==='man'?'on':''}" onclick="setMode('man')">Ręczne</button></div>
+      ${S.mode==='man'?'':`<div class="row"><button class="hb" onclick="shift(-1)">‹</button><input class="hd" type="date" value="${S.day}" onchange="setDay(this.value)"><button class="hb" onclick="shift(1)">›</button>${isToday?'':`<button class="hb" onclick="setDay('${dk(new Date())}')">Dziś</button>`}</div>`}
     </div>
-    <input id="q" class="search" type="search" placeholder="Szukaj: nazwisko, imię, nr rezerwacji" value="${esc(S.q)}" oninput="setQ(this.value)">
+    ${S.mode==='man'?'':`<input id="q" class="search" type="search" placeholder="Szukaj: nazwisko, imię, nr rezerwacji" value="${esc(S.q)}" oninput="setQ(this.value)">`}
   </header>
-  <main>
+  <main>${S.mode==='man'?renderManual():`
     <div class="info"><span>${q?`Wyniki: ${list.length}`:`${S.mode==='out'?'Wymeldowania':'Zameldowania'} · ${dn} ${fd(S.day)} · ${list.length}`}</span>
       <span>Opłacone: <b style="color:#166534">${paid.toFixed(2).replace('.',',')} zł</b>${S.error?` · <span class="err">⚠ ${esc(S.error)}</span>`:''}</span></div>
-    ${list.length?cards:`<div class="empty">${S.loading&&!S.resv.length?'Ładowanie…':'Brak rezerwacji w tym widoku.'}</div>`}
+    ${list.length?cards:`<div class="empty">${S.loading&&!S.resv.length?'Ładowanie…':'Brak rezerwacji w tym widoku.'}</div>`}`}
   </main>`;
 }
 render();
