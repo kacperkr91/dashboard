@@ -17,8 +17,8 @@
   header{position:sticky;top:0;z-index:5;background:#0f766e;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}
   header h1{font-size:17px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
   .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-  .seg{display:flex;background:rgba(255,255,255,.18);border-radius:10px;padding:3px}
-  .seg button{border:0;background:transparent;color:#fff;padding:7px 10px;border-radius:8px;font-size:14px}
+  .seg{display:flex;flex-wrap:wrap;background:rgba(255,255,255,.18);border-radius:10px;padding:3px}
+  .seg button{border:0;background:transparent;color:#fff;padding:7px 9px;border-radius:8px;font-size:14px}
   .seg button.on{background:#fff;color:#0f766e;font-weight:700}
   .hb{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:10px;padding:7px 11px;font-size:15px}
   input[type=date].hd{border:0;border-radius:10px;padding:6px 8px;font-size:14px;background:#fff;color:#0f172a}
@@ -64,8 +64,8 @@ const arg=v=>esc(JSON.stringify(String(v??'')));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l');
 const cfg=()=>({url:localStorage.getItem('om_url')||'',key:localStorage.getItem('om_key')||''});
 
-const S={man:{klient:'',opis:'',kwota:''},mode:'in',day:dk(new Date()),q:'',form:null,busy:false,resv:[],items:[],loading:false,checking:false,error:'',ts:0};
-try{const c=JSON.parse(localStorage.getItem(LS_DATA)||'null');if(c){S.resv=c.resv||[];S.items=c.items||[];S.ts=c.ts||0;}}catch(e){}
+const S={om:[],lf:'wait',man:{klient:'',opis:'',kwota:''},mode:'in',day:dk(new Date()),q:'',form:null,busy:false,resv:[],items:[],loading:false,checking:false,error:'',ts:0};
+try{const c=JSON.parse(localStorage.getItem(LS_DATA)||'null');if(c){S.resv=c.resv||[];S.items=c.items||[];S.om=c.om||[];S.ts=c.ts||0;}}catch(e){}
 
 async function call(action,params={}){
   const{url,key}=cfg();
@@ -74,20 +74,20 @@ async function call(action,params={}){
   if(d.error)throw new Error(d.error==='unauthorized'?'Zły klucz':d.error);
   return d;
 }
-function save(){try{localStorage.setItem(LS_DATA,JSON.stringify({resv:S.resv,items:S.items,ts:Date.now()}));}catch(e){}}
+function save(){try{localStorage.setItem(LS_DATA,JSON.stringify({resv:S.resv,items:S.items,om:S.om,ts:Date.now()}));}catch(e){}}
 async function boot(){
   S.loading=true;S.error='';render();
   try{
     const d=await call('dpBoot');
-    S.resv=d.resv||[];S.items=d.items||[];S.ts=Date.now();save();
+    S.resv=d.resv||[];S.items=d.items||[];S.om=d.om||[];S.ts=Date.now();save();
   }catch(e){S.error=e.message||'Błąd';}
   S.loading=false;render();
   checkPayments();
 }
 async function checkPayments(){
-  if(!S.items.some(i=>i.status==='PENDING'))return;
+  if(!S.items.some(i=>i.status==='PENDING')&&!S.om.some(i=>i.link&&i.status==='PENDING'))return;
   S.checking=true;render();
-  try{const d=await call('dpCheck');S.items=d.items||[];save();}catch(e){}
+  try{const d=await call('dpCheck');S.items=d.items||[];if(d.om)S.om=d.om;save();}catch(e){}
   S.checking=false;render();
 }
 const rows=()=>S.resv.map(a=>({resId:a[0],apt:a[1],gosc:a[2],kanal:a[3],od:a[4],do:a[5],osoby:a[6],voucher:a[7]||''}));
@@ -194,6 +194,44 @@ function renderManual(){
     <div class="info"><span>Płatności ręczne: ${list.length}</span><span>Opłacone: <b style="color:#166534">${paid.toFixed(2).replace('.',',')} zł</b></span></div>
     ${list.length?`<div class="card">${list.map(it=>chipHtml(it)+(it.createdAt?`<div class="sub" style="text-align:right">utworzono ${fd(it.createdAt)} ${String(it.createdAt).slice(11,16)}</div>`:'')).join('')}</div>`:'<div class="empty">Brak płatności ręcznych.</div>'}`;
 }
+function allLinks(){
+  const a=S.items.filter(it=>it.link).map(it=>({key:'d:'+it.id,src:'dp',id:it.id,title:it.opis,kind:it.rez?'Dopłata':'Ręczna',kwota:it.kwota,link:it.link,status:it.status,sentAt:it.sentAt,paidAt:it.paidAt,createdAt:it.createdAt}));
+  const resvBy={};S.resv.forEach(r=>{resvBy[r[0]+'|'+r[1]]=r;});
+  const b=S.om.filter(it=>it.link).map(it=>{const r=resvBy[it.rez+'|'+it.apt];const ref=(r&&r[7])||it.rez;
+    return{key:'o:'+it.rez+'|'+it.apt,src:'om',rez:it.rez,apt:it.apt,title:`Opłata miejscowa – ${it.apt}${it.gosc?' – '+it.gosc:''}, rez. ${ref}`,kind:'Opłata miejscowa',kwota:it.kwota,link:it.link,status:it.status,sentAt:it.sentAt,paidAt:it.paidAt,createdAt:''};});
+  return a.concat(b);
+}
+function setLf(v){S.lf=v;render();}
+function lnk(key){return allLinks().find(x=>x.key===key);}
+function lCopy(key,btn){const x=lnk(key);if(!x)return;const done=()=>{const t=btn.textContent;btn.textContent='Skopiowano';setTimeout(()=>btn.textContent=t,1200);};if(navigator.clipboard)navigator.clipboard.writeText(x.link).then(done).catch(()=>prompt('Skopiuj:',x.link));else prompt('Skopiuj:',x.link);}
+function lShare(key){const x=lnk(key);if(!x)return;navigator.share({title:x.title,text:`${x.title}: ${(+x.kwota||0).toFixed(2)} PLN. Payment link / Link do płatności:`,url:x.link}).catch(()=>{});}
+async function lSent(key,on){
+  const x=lnk(key);if(!x)return;
+  try{
+    if(x.src==='dp'){const d=await call('dpSent',{id:x.id,v:on?'1':'0'});S.items=S.items.map(i=>i.id===x.id?d.item:i);}
+    else{const d=await call('sent',{rez:x.rez,apt:x.apt,v:on?'1':'0'});S.om=S.om.map(i=>(i.rez===x.rez&&i.apt===x.apt)?{...i,...d.item}:i);}
+    save();
+  }catch(e){alert(e.message);}
+  render();
+}
+function renderLinks(){
+  const all=allLinks();
+  const st=x=>status(x)[3];
+  const groups={wait:all.filter(x=>['todo','sent'].includes(st(x))),paid:all.filter(x=>st(x)==='paid'),failed:all.filter(x=>st(x)==='failed'),all};
+  const list=(groups[S.lf]||all).slice().sort((a,b)=>String(b.paidAt||b.sentAt||b.createdAt).localeCompare(String(a.paidAt||a.sentAt||a.createdAt)));
+  const sum=arr=>arr.reduce((a,x)=>a+(+x.kwota||0),0).toFixed(2).replace('.',',');
+  const fb=(k,l)=>`<button class="btn ${S.lf===k?'on':''}" style="${S.lf===k?'background:#0f766e;color:#fff;border-color:#0f766e':''}" onclick="setLf('${k}')">${l} <b>${groups[k].length}</b></button>`;
+  const items=list.map(x=>{
+    const[l,bg,fg,key]=status(x);const ak=arg(x.key);
+    const acts=key==='paid'||key==='failed'?'':`${navigator.share?`<button class="btn pri" onclick="lShare(${ak})">Udostępnij</button>`:''}<button class="btn" onclick="lCopy(${ak},this)">Kopiuj</button>${key==='todo'?`<button class="btn" onclick="lSent(${ak},true)">✓ Wysłano</button>`:`<button class="btn" onclick="lSent(${ak},false)">↺</button>`}`;
+    const when=key==='paid'?`zapłacono ${fd(x.paidAt)} ${String(x.paidAt).slice(11,16)}`:x.sentAt?`wysłano ${fd(x.sentAt)} ${String(x.sentAt).slice(11,16)}`:x.createdAt?`utworzono ${fd(x.createdAt)} ${String(x.createdAt).slice(11,16)}`:'';
+    return`<div class="chip"><div class="sub" style="margin:0 0 3px">${x.kind}</div><div class="l1"><span>${esc(x.title)}</span><b style="white-space:nowrap">${(+x.kwota||0).toFixed(2).replace('.',',')} zł</b></div>
+      <div class="acts"><span class="badge" style="background:${bg};color:${fg};align-self:center">${l}</span><span class="sub" style="align-self:center;margin:0 auto 0 4px">${when}</span>${acts}</div></div>`;
+  }).join('');
+  return`<div class="row" style="margin:2px 0 10px;gap:6px">${fb('wait','Czeka')}${fb('paid','Opłacone')}${fb('failed','Wygasłe')}${fb('all','Wszystkie')}</div>
+    <div class="info"><span>${list.length} link(ów)</span><span>Suma: <b>${sum(list)} zł</b> · opłacone łącznie: <b style="color:#166534">${sum(groups.paid)} zł</b></span></div>
+    ${list.length?`<div class="card">${items}</div>`:'<div class="empty">Brak linków w tym widoku.</div>'}`;
+}
 function render(){
   const app=document.getElementById('app');
   if(!cfg().url||!cfg().key){
@@ -242,12 +280,12 @@ function render(){
   app.innerHTML=`<header>
     <h1><span>Dopłaty</span><span class="row"><button class="hb" onclick="boot()" title="Odśwież">${S.loading||S.checking?'…':'↻'}</button><button class="hb" onclick="resetCfg()">⚙</button></span></h1>
     <div class="row" style="justify-content:space-between">
-      <div class="seg"><button class="${S.mode==='in'?'on':''}" onclick="setMode('in')">Zameldowania</button><button class="${S.mode==='out'?'on':''}" onclick="setMode('out')">Wymeldowania</button><button class="${S.mode==='man'?'on':''}" onclick="setMode('man')">Ręczne</button></div>
-      ${S.mode==='man'?'':`<div class="row"><button class="hb" onclick="shift(-1)">‹</button><input class="hd" type="date" value="${S.day}" onchange="setDay(this.value)"><button class="hb" onclick="shift(1)">›</button>${isToday?'':`<button class="hb" onclick="setDay('${dk(new Date())}')">Dziś</button>`}</div>`}
+      <div class="seg"><button class="${S.mode==='in'?'on':''}" onclick="setMode('in')">Zameldowania</button><button class="${S.mode==='out'?'on':''}" onclick="setMode('out')">Wymeldowania</button><button class="${S.mode==='man'?'on':''}" onclick="setMode('man')">Ręczne</button><button class="${S.mode==='links'?'on':''}" onclick="setMode('links')">Linki</button></div>
+      ${S.mode==='man'||S.mode==='links'?'':`<div class="row"><button class="hb" onclick="shift(-1)">‹</button><input class="hd" type="date" value="${S.day}" onchange="setDay(this.value)"><button class="hb" onclick="shift(1)">›</button>${isToday?'':`<button class="hb" onclick="setDay('${dk(new Date())}')">Dziś</button>`}</div>`}
     </div>
-    ${S.mode==='man'?'':`<input id="q" class="search" type="search" placeholder="Szukaj: nazwisko, imię, nr rezerwacji" value="${esc(S.q)}" oninput="setQ(this.value)">`}
+    ${S.mode==='man'||S.mode==='links'?'':`<input id="q" class="search" type="search" placeholder="Szukaj: nazwisko, imię, nr rezerwacji" value="${esc(S.q)}" oninput="setQ(this.value)">`}
   </header>
-  <main>${S.mode==='man'?renderManual():`
+  <main>${S.mode==='links'?renderLinks():S.mode==='man'?renderManual():`
     <div class="info"><span>${q?`Wyniki: ${list.length}`:`${S.mode==='out'?'Wymeldowania':'Zameldowania'} · ${dn} ${fd(S.day)} · ${list.length}`}</span>
       <span>Opłacone: <b style="color:#166534">${paid.toFixed(2).replace('.',',')} zł</b>${S.error?` · <span class="err">⚠ ${esc(S.error)}</span>`:''}</span></div>
     ${list.length?cards:`<div class="empty">${S.loading&&!S.resv.length?'Ładowanie…':'Brak rezerwacji w tym widoku.'}</div>`}`}
