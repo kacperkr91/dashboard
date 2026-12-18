@@ -17084,7 +17084,7 @@ async function omGenerate_(rez,apt,force){
   if(force&&!confirm('Wygenerować nowy link? Stary pozostanie w SumUp, ale w arkuszu zostanie podmieniony.'))return;
   _omBusy[k]=true;omRerender_();
   try{
-    const d=await omCall_('generate',{rez:r.resId,apt:r.apt,gosc:r.gosc||'',kanal:r.kanal||'',od:r.dataOdKey,do:r.dataDoKey,osoby:String(osoby),force:force?'1':'0'});
+    const d=await omCall_('generate',{rez:r.resId,ref:r.voucher||r.resId,apt:r.apt,gosc:r.gosc||'',kanal:r.kanal||'',od:r.dataOdKey,do:r.dataDoKey,osoby:String(osoby),force:force?'1':'0'});
     if(!_omCache)_omCache={items:{}};
     _omCache.items[k]=d.item;
   }catch(e){alert('Nie udało się wygenerować linku: '+(e.message||e));}
@@ -17214,7 +17214,7 @@ function buildOplataView(){
             <div style="min-width:0">
               <div style="font-weight:700;font-size:14px">${escapeHtml(r.apt)}</div>
               <div style="font-size:13px">${escapeHtml(r.gosc||'—')}</div>
-              <div style="font-size:11px;color:var(--text-muted)">${escapeHtml(r.kanal||'')} · #${escapeHtml(r.resId)}</div>
+              <div style="font-size:11px;color:var(--text-muted)">${escapeHtml(r.kanal||'')} · ${escapeHtml(r.voucher||r.resId)}</div>
             </div>
             <span style="background:${st.bg};color:${st.fg};font-size:11px;font-weight:700;padding:3px 8px;border-radius:10px;white-space:nowrap">${st.label}</span>
           </div>
@@ -17228,7 +17228,7 @@ function buildOplataView(){
       }
       return`<tr style="border-top:1px solid var(--border)">
         <td style="padding:8px 6px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escapeHtml(r.apt)}">${escapeHtml(r.apt)}</td>
-        <td style="padding:8px 6px;overflow:hidden;text-overflow:ellipsis">${escapeHtml(r.gosc||'—')}<div style="font-size:11px;color:var(--text-muted)">${escapeHtml(r.kanal||'')}${airbnb?' · link wklej w czacie Airbnb':''} · <span style="cursor:pointer" title="Kopiuj nr rezerwacji" onclick="copyTextToClipboard(${a1})">#${escapeHtml(r.resId)}</span></div></td>
+        <td style="padding:8px 6px;overflow:hidden;text-overflow:ellipsis">${escapeHtml(r.gosc||'—')}<div style="font-size:11px;color:var(--text-muted)">${escapeHtml(r.kanal||'')}${airbnb?' · link wklej w czacie Airbnb':''} · <span style="cursor:pointer" title="Kopiuj nr rezerwacji" onclick="copyTextToClipboard(${omArg_(r.voucher||r.resId)})">${escapeHtml(r.voucher||r.resId)}</span></div></td>
         <td style="padding:8px 6px;white-space:nowrap;font-size:13px">${fmtDay(r.dataOdKey)} → ${fmtDay(r.dataDoKey)}<div style="font-size:11px;color:var(--text-muted)">${noce} noc${noce===1?'':noce<5?'e':'y'} płatne</div></td>
         <td style="padding:8px 6px;white-space:nowrap">${locked?`<b>${Number(it.osoby)||osoby}</b>`:`<input type="number" min="0" value="${osoby}" style="width:52px;padding:4px;border:1px solid var(--border);border-radius:6px" onchange="omSetOsoby_(${a1},${a2},this.value)">`} os.</td>
         <td style="padding:8px 6px;font-weight:700;white-space:nowrap">${(Number(kwota)||0).toFixed(2).replace('.',',')} zł</td>
@@ -17330,7 +17330,7 @@ function dpSetQ_(v){
 }
 function dpFmtD_(k){const m=String(k||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${m[3]}.${m[2]}`:k;}
 function dpAutoOpis_(r,f){
-  const who=`${r.apt}${r.gosc?` – ${r.gosc}`:''}, rez. ${r.resId}`;
+  const who=`${r.apt}${r.gosc?` – ${r.gosc}`:''}, rez. ${r.voucher||r.resId}`;
   if(f.typ==='inne')return`${f.wlasny||''}${f.wlasny?' – ':''}${who}`;
   const day=f.typ==='early'?r.dataOdKey:r.dataDoKey;
   return`${DP_PRESETS[f.typ].label} ${dpFmtD_(day)} ${f.godz} – ${who}`;
@@ -17501,7 +17501,7 @@ function buildDoplatyView(){
       <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center">
         <div style="min-width:0">
           <div><b style="font-size:14px">${escapeHtml(r.apt)}</b> · ${escapeHtml(r.gosc||'—')}</div>
-          <div style="font-size:12px;color:var(--text-muted)">${escapeHtml(r.kanal||'')} · <span style="cursor:pointer" title="Kopiuj nr rezerwacji" onclick="copyTextToClipboard(${a1})">#${escapeHtml(r.resId)}</span> · ${dpFmtD_(r.dataOdKey)} → ${dpFmtD_(r.dataDoKey)}${r.osoby?` · ${r.osoby} os.`:''}</div>
+          <div style="font-size:12px;color:var(--text-muted)">${escapeHtml(r.kanal||'')} · <span style="cursor:pointer" title="Kopiuj nr rezerwacji" onclick="copyTextToClipboard(${omArg_(r.voucher||r.resId)})">${escapeHtml(r.voucher||r.resId)}</span> · ${dpFmtD_(r.dataOdKey)} → ${dpFmtD_(r.dataDoKey)}${r.osoby?` · ${r.osoby} os.`:''}</div>
         </div>
         ${f&&f.rez===String(r.resId)&&f.apt===String(r.apt)?'':`<button class="btn-icon" onclick="dpOpenForm_(${a1},${a2})">+ Dopłata</button>`}
       </div>

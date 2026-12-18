@@ -93,7 +93,7 @@ async function checkPayments(){
 const rows=()=>S.resv.map(a=>({resId:a[0],apt:a[1],gosc:a[2],kanal:a[3],od:a[4],do:a[5],osoby:a[6],voucher:a[7]||''}));
 const findRow=(rez,apt)=>rows().find(r=>r.resId===rez&&r.apt===apt);
 function autoOpis(r,f){
-  const who=`${r.apt}${r.gosc?` – ${r.gosc}`:''}, rez. ${r.resId}`;
+  const who=`${r.apt}${r.gosc?` – ${r.gosc}`:''}, rez. ${r.voucher||r.resId}`;
   if(f.typ==='inne')return`${f.wlasny||''}${f.wlasny?' – ':''}${who}`;
   return`${PRESETS[f.typ].label} ${fd(f.typ==='early'?r.od:r.do)} ${f.godz} – ${who}`;
 }
@@ -235,7 +235,7 @@ function render(){
         </div></div>`;
     }
     return`<div class="card"><div class="top"><div><div><span class="apt">${esc(r.apt)}</span> · ${esc(r.gosc||'—')}</div>
-      <div class="sub">${esc(r.kanal)} · #${esc(r.resId)}${r.voucher?` · ${esc(r.voucher)}`:''} · ${fd(r.od)} → ${fd(r.do)}${r.osoby?` · ${r.osoby} os.`:''}</div></div>
+      <div class="sub">${esc(r.kanal)} · ${esc(r.voucher||r.resId)} · ${fd(r.od)} → ${fd(r.do)}${r.osoby?` · ${r.osoby} os.`:''}</div></div>
       ${f&&f.rez===r.resId&&f.apt===r.apt?'':`<button class="btn" onclick="openForm(${a1},${a2})">+ Dopłata</button>`}</div>${chips}${form}</div>`;
   }).join('');
   const paid=S.items.filter(it=>it.status==='PAID'&&list.some(r=>r.resId===it.rez&&r.apt===it.apt)).reduce((a,it)=>a+(+it.kwota||0),0);
