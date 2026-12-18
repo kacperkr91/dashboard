@@ -4,6 +4,14 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
   <title>Old Town Vistula Premium Apartments</title>
+  <link rel="manifest" href="manifest.webmanifest"/>
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"/>
+  <link rel="apple-touch-icon" href="apple-touch-icon.png"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-title" content="OTV"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+  <meta name="theme-color" content="#ffffff"/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
@@ -17053,6 +17061,24 @@ function omCopy_(rez,apt,btn){
   const it=_omCache?.items?.[omKey_(rez,apt)];
   if(it?.link)copyTextToClipboard(it.link,btn);
 }
+function omShare_(rez,apt,btn){
+  const it=_omCache?.items?.[omKey_(rez,apt)];
+  if(!it?.link)return;
+  const kw=(Number(it.kwota)||0).toFixed(2);
+  const text=`City tax (Kraków) for your stay, reservation ${rez}: ${kw} PLN. Please pay here / Opłata miejscowa – prosimy o płatność:`;
+  if(navigator.share){
+    navigator.share({title:'City tax / Opłata miejscowa',text,url:it.link}).catch(()=>{});
+  }else{
+    copyTextToClipboard(`${text} ${it.link}`,btn);
+  }
+}
+function omIsMobile_(){return window.innerWidth<760;}
+let _omLastMobile=null;
+window.addEventListener('resize',()=>{
+  if(_state.section!=='oplata')return;
+  const m=omIsMobile_();
+  if(m!==_omLastMobile){_omLastMobile=m;omRerender_();}
+});
 function omSetDays_(v){_state.omDays=parseInt(v,10)||42;omRerender_();}
 function omSetFilter_(v){_state.omFilter=v;omRerender_();}
 function omArg_(v){return escapeHtml(JSON.stringify(String(v??'')));}
@@ -17095,7 +17121,7 @@ function buildOplataView(){
     <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
       ${fBtn('all','Wszystkie')}${fBtn('todo','Do wysłania')}${fBtn('sent','Wysłano')}${fBtn('paid','Opłacone')}${counts.failed?fBtn('failed','Wygasłe'):''}
     </div>
-    <div style="display:flex;gap:8px;align-items:center;font-size:13px">
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px">
       <span style="color:var(--text-muted)">Przyjazdy na</span>
       <select onchange="omSetDays_(this.value)" style="padding:6px;border:1px solid var(--border);border-radius:8px">
         ${[14,28,42,60,90].map(d=>`<option value="${d}" ${d===days?'selected':''}>${d} dni</option>`).join('')}
@@ -17113,6 +17139,7 @@ function buildOplataView(){
   if(!visible.length){
     return head+`<div class="grid-card" style="text-align:center;padding:40px;color:var(--text-muted)">${loadingPrevio?'Ładowanie…':'Brak przyjazdów w tym widoku.'}</div>`;
   }
+  const mobile=omIsMobile_();_omLastMobile=mobile;
   const byDay={};
   visible.forEach(p=>{(byDay[p.r.dataOdKey]=byDay[p.r.dataOdKey]||[]).push(p);});
   const dayNames=['nd','pn','wt','śr','cz','pt','sb'];
@@ -17133,11 +17160,29 @@ function buildOplataView(){
       else if(st.key==='failed')actions=`<button class="btn-icon" onclick="omGenerate_(${a1},${a2},true)">Generuj ponownie</button>`;
       else if(st.key==='paid')actions=`<span style="font-size:12px;color:#166534">${fmtTs(it.paidAt)}</span>`;
       else{
-        actions=`<button class="btn-icon" onclick="omCopy_(${a1},${a2},this)">Kopiuj link</button>
+        actions=`${navigator.share?`<button class="btn-icon" style="background:#0f766e;color:#fff;border-color:#0f766e" onclick="omShare_(${a1},${a2},this)">Udostępnij</button>`:''}<button class="btn-icon" onclick="omCopy_(${a1},${a2},this)">Kopiuj link</button>
           ${st.key==='todo'
             ?`<button class="btn-icon" onclick="omToggleSent_(${a1},${a2},true)">✓ Wysłano</button>`
             :`<span style="font-size:12px;color:#92400e">${fmtTs(it.sentAt)}</span><button class="btn-icon" title="Cofnij" onclick="omToggleSent_(${a1},${a2},false)">↺</button>`}
           <button class="btn-icon" title="Nowy link (np. inna liczba osób)" onclick="omGenerate_(${a1},${a2},true)">⟳</button>`;
+      }
+      if(mobile){
+        return`<div style="border-top:1px solid var(--border);padding:10px 2px">
+          <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
+            <div style="min-width:0">
+              <div style="font-weight:700;font-size:14px">${escapeHtml(r.apt)}</div>
+              <div style="font-size:13px">${escapeHtml(r.gosc||'—')}</div>
+              <div style="font-size:11px;color:var(--text-muted)">${escapeHtml(r.kanal||'')} · #${escapeHtml(r.resId)}</div>
+            </div>
+            <span style="background:${st.bg};color:${st.fg};font-size:11px;font-weight:700;padding:3px 8px;border-radius:10px;white-space:nowrap">${st.label}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0;font-size:13px">
+            <span>${fmtDay(r.dataOdKey)} → ${fmtDay(r.dataDoKey)} · ${noce} noc${noce===1?'':noce<5?'e':'y'}</span>
+            <span style="white-space:nowrap">${locked?`<b>${Number(it.osoby)||osoby}</b>`:`<input type="number" inputmode="numeric" min="0" value="${osoby}" style="width:48px;padding:4px;border:1px solid var(--border);border-radius:6px" onchange="omSetOsoby_(${a1},${a2},this.value)">`} os. · <b>${(Number(kwota)||0).toFixed(2).replace('.',',')} zł</b></span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end">${actions}</div>
+          ${airbnb&&st.key!=='paid'?'<div style="font-size:11px;color:var(--text-muted);text-align:right;margin-top:4px">Airbnb: wyślij link w czacie Airbnb</div>':''}
+        </div>`;
       }
       return`<tr style="border-top:1px solid var(--border)">
         <td style="padding:8px 6px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escapeHtml(r.apt)}">${escapeHtml(r.apt)}</td>
@@ -17154,9 +17199,9 @@ function buildOplataView(){
         <b style="font-size:14px">${fmtDay(day)}</b>
         <span style="font-size:12px;color:var(--text-muted)">opłacone ${paidN}/${list.length}</span>
       </div>
-      <div style="overflow-x:auto"><table style="width:100%;min-width:980px;table-layout:fixed;border-collapse:collapse;font-size:13px">
+      ${mobile?rowsHtml:`<div style="overflow-x:auto"><table style="width:100%;min-width:980px;table-layout:fixed;border-collapse:collapse;font-size:13px">
         <colgroup><col style="width:170px"><col><col style="width:150px"><col style="width:90px"><col style="width:90px"><col style="width:110px"><col style="width:290px"></colgroup>
-        ${rowsHtml}</table></div>
+        ${rowsHtml}</table></div>`}
     </div>`;
   }).join('');
   return head+sections;
