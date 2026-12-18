@@ -4398,7 +4398,7 @@ function getRoleLabel(role){
   return String(role||'').toLowerCase()==='admin'?'Admin':'Użytkownik';
 }
 function getModuleOrder(){
-  return['oblozenie','rental','media','media-gaz','ksef','apartments','kontakty','housekeeping','otv','otv-new','summary','previo','agata-faktura','czynsze','laundry-textiles','parking-cards','artur-payments','tasks','booking-payout','dyzury','kalendarz','noty','goscie','legislacja','parking'];
+  return['oblozenie','rental','media','media-gaz','ksef','apartments','kontakty','housekeeping','otv','otv-new','summary','previo','agata-faktura','czynsze','laundry-textiles','parking-cards','artur-payments','tasks','booking-payout','dyzury','kalendarz','noty','goscie','legislacja','parking','oplata'];
 }
 const DASHBOARD_MODULE_LABELS={
   oblozenie:'Start',
@@ -4426,7 +4426,8 @@ const DASHBOARD_MODULE_LABELS={
   noty:'Noty',
   goscie:'Goście',
   legislacja:'Legislacja',
-  parking:'Parking'
+  parking:'Parking',
+  oplata:'Opłata miejscowa'
 };
 function hasModuleAccess(section){
   if(section==='agata-faktura')return canViewAgataFaktura();
@@ -16272,6 +16273,11 @@ async function prefetchSecondaryModules(){
 }
 
 function ensureSectionDataLoaded(section){
+  if(section==='oplata'){
+    omEnsurePrevio_();
+    if(!_omCache)omLoad_(true);
+    return false;
+  }
   if(section==='media'&&_state.data.media===null){
     renderApp();
     loadMediaData().then(data=>{
@@ -16639,6 +16645,7 @@ function renderApp(){
     ${navButton('kalendarz','Kalendarz','📆','background:#0369a1;border-color:#0369a1;color:#fff')}
     ${navButton('noty','Noty','🧾','background:#475569;border-color:#475569;color:#fff')}
     ${navButton('goscie','Goście','🌍','background:#0e7490;border-color:#0e7490;color:#fff')}
+    ${navButton('oplata','Opłata miejscowa','💳','background:#0f766e;border-color:#0f766e;color:#fff')}
     ${(()=>{
       if(!hasModuleAccess('legislacja'))return'';
       const n=legNewCount_();
@@ -16764,6 +16771,8 @@ function renderApp(){
     content=buildNotyView();
   } else if(section==='goscie'){
     content=buildGoscieView();
+  } else if(section==='oplata'){
+    content=buildOplataView();
   } else if(section==='legislacja'){
     content=buildLegislacjaView();
   } else if(section==='oblozenie'){
@@ -16890,6 +16899,265 @@ function ensureKsefLoaded(){
     _state.data.ksef={error:e.message||'Błąd'};
     if(_state.section==='ksef'||_state.section==='artur-payments')renderApp();
   });
+}
+
+/* ── Opłata miejscowa (Kraków, 5 zł / os. / noc od 01.01.2027) ──
+   Rezerwacje: arkusz Previo (jak Start). Linki i statusy: aplikacja internetowa
+   Apps Script w arkuszu „Opłata miejscowa” (SumUp). URL i klucz w localStorage. */
+const OM_RATE=5;
+const OM_START_KEY='2027-01-01';
+let _omCache=null;          // {items:{key:item}, loading, error, checkedAt}
+let _omBusy={};             // key -> true w trakcie akcji
+function omCfg_(){
+  return{url:localStorage.getItem('om_url')||'',key:localStorage.getItem('om_key')||''};
+}
+function omSaveCfg_(){
+  const u=document.getElementById('omCfgUrl')?.value.trim()||'';
+  const k=document.getElementById('omCfgKey')?.value.trim()||'';
+  if(!u||!k){alert('Podaj URL aplikacji i klucz.');return;}
+  localStorage.setItem('om_url',u);
+  localStorage.setItem('om_key',k);
+  _omCache=null;
+  omLoad_(true);
+}
+function omResetCfg_(){
+  if(!confirm('Usunąć zapisany URL i klucz opłaty miejscowej z tej przeglądarki?'))return;
+  localStorage.removeItem('om_url');localStorage.removeItem('om_key');
+  _omCache=null;renderApp();
+}
+function omKey_(rez,apt){return`${rez}||${apt}`;}
+async function omCall_(action,params={}){
+  const{url,key}=omCfg_();
+  if(!url||!key)throw new Error('Brak konfiguracji');
+  const q=new URLSearchParams({action,k:key,...params});
+  const resp=await fetch(`${url}?${q}`);
+  const data=await resp.json();
+  if(data.error)throw new Error(data.error==='unauthorized'?'Zły klucz dashboardu':data.error);
+  return data;
+}
+function omStoreItems_(items){
+  const map={};
+  (items||[]).forEach(it=>{map[omKey_(it.rez,it.apt)]=it;});
+  _omCache={items:map,loading:false,error:null,checkedAt:new Date()};
+}
+async function omLoad_(withCheck=false){
+  if(!omCfg_().url){if(_state.section==='oplata')renderApp();return;}
+  if(!_omCache)_omCache={items:{},loading:true,error:null};
+  else _omCache.loading=true;
+  if(_state.section==='oplata')omRerender_();
+  try{
+    const d=await omCall_('list');
+    omStoreItems_(d.items);
+    if(_state.section==='oplata')omRerender_();
+    if(withCheck){
+      _omCache.checking=true;
+      if(_state.section==='oplata')omRerender_();
+      const c=await omCall_('check');
+      omStoreItems_(c.items);
+    }
+  }catch(e){
+    _omCache={...(_omCache||{items:{}}),loading:false,checking:false,error:e.message||'Błąd'};
+  }
+  if(_state.section==='oplata')omRerender_();
+}
+function omRerender_(){
+  const y=window.scrollY;
+  renderApp();
+  requestAnimationFrame(()=>window.scrollTo(0,y));
+}
+function omEnsurePrevio_(){
+  const now=new Date();
+  const ck=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+  const keys=[0,1,2,3].map(i=>shiftMonthKey(ck,i)).filter(Boolean);
+  const missing=keys.filter(k=>_state.data.previo?.[k]===undefined);
+  if(!missing.length)return;
+  Promise.allSettled(missing.map(k=>loadPrevioMonthIntoState(k))).then(()=>{
+    if(_state.section==='oplata')omRerender_();
+  });
+}
+function omNights_(odKey,doKey){
+  const start=odKey<OM_START_KEY?OM_START_KEY:odKey;
+  const a=new Date(start+'T00:00:00'),b=new Date(doKey+'T00:00:00');
+  return Math.max(0,Math.round((b-a)/86400000));
+}
+function omRows_(){
+  const days=_state.omDays||42;
+  const today=dateKey(new Date());
+  const endD=new Date();endD.setDate(endD.getDate()+days);
+  const end=dateKey(endD);
+  const seen=new Set();
+  const out=[];
+  Object.values(_state.data.previo||{}).forEach(month=>{
+    const rows=Array.isArray(month)?month:(Array.isArray(month?.rows)?month.rows:[]);
+    rows.forEach(r=>{
+      if(r.cancelled||!r.dataOdKey||!r.dataDoKey)return;
+      if(r.dataOdKey<today||r.dataOdKey>end)return;
+      if(r.dataDoKey<=OM_START_KEY)return;           // pobyt w całości przed 2027
+      const k=omKey_(r.resId,r.apt);
+      if(seen.has(k))return;
+      seen.add(k);
+      out.push(r);
+    });
+  });
+  out.sort((a,b)=>a.dataOdKey.localeCompare(b.dataOdKey)||String(a.apt).localeCompare(String(b.apt)));
+  return out;
+}
+function omStatusOf_(it){
+  if(!it||!it.link)return{key:'none',label:'Brak linku',bg:'#f1f5f9',fg:'#475569'};
+  if(it.status==='PAID')return{key:'paid',label:'Opłacone',bg:'#dcfce7',fg:'#166534'};
+  if(it.status&&it.status!=='PENDING')return{key:'failed',label:it.status==='EXPIRED'?'Wygasło':'Nieudane',bg:'#fee2e2',fg:'#991b1b'};
+  if(it.sentAt)return{key:'sent',label:'Wysłano',bg:'#fef3c7',fg:'#92400e'};
+  return{key:'todo',label:'Nie wysłano',bg:'#e0e7ff',fg:'#3730a3'};
+}
+function omOsoby_(r){
+  const k=omKey_(r.resId,r.apt);
+  const ov=_state.omOsoby?.[k];
+  if(ov!==undefined)return ov;
+  const it=_omCache?.items?.[k];
+  if(it&&Number(it.osoby)>0)return Number(it.osoby);
+  return r.osoby||0;
+}
+function omSetOsoby_(rez,apt,val){
+  _state.omOsoby=_state.omOsoby||{};
+  _state.omOsoby[omKey_(rez,apt)]=Math.max(0,parseInt(val,10)||0);
+  omRerender_();
+}
+function omFindRow_(rez,apt){
+  return omRows_().find(r=>String(r.resId)===String(rez)&&String(r.apt)===String(apt));
+}
+async function omGenerate_(rez,apt,force){
+  const r=omFindRow_(rez,apt);
+  if(!r)return;
+  const k=omKey_(rez,apt);
+  const osoby=omOsoby_(r);
+  if(!(osoby>0)){alert('Podaj liczbę osób.');return;}
+  if(force&&!confirm('Wygenerować nowy link? Stary pozostanie w SumUp, ale w arkuszu zostanie podmieniony.'))return;
+  _omBusy[k]=true;omRerender_();
+  try{
+    const d=await omCall_('generate',{rez:r.resId,apt:r.apt,gosc:r.gosc||'',kanal:r.kanal||'',od:r.dataOdKey,do:r.dataDoKey,osoby:String(osoby),force:force?'1':'0'});
+    if(!_omCache)_omCache={items:{}};
+    _omCache.items[k]=d.item;
+  }catch(e){alert('Nie udało się wygenerować linku: '+(e.message||e));}
+  delete _omBusy[k];omRerender_();
+}
+async function omToggleSent_(rez,apt,on){
+  const k=omKey_(rez,apt);
+  _omBusy[k]=true;omRerender_();
+  try{
+    const d=await omCall_('sent',{rez,apt,v:on?'1':'0'});
+    _omCache.items[k]=d.item;
+  }catch(e){alert('Błąd: '+(e.message||e));}
+  delete _omBusy[k];omRerender_();
+}
+function omCopy_(rez,apt,btn){
+  const it=_omCache?.items?.[omKey_(rez,apt)];
+  if(it?.link)copyTextToClipboard(it.link,btn);
+}
+function omSetDays_(v){_state.omDays=parseInt(v,10)||42;omRerender_();}
+function omSetFilter_(v){_state.omFilter=v;omRerender_();}
+function omArg_(v){return escapeHtml(JSON.stringify(String(v??'')));}
+function buildOplataView(){
+  const{url}=omCfg_();
+  if(!url){
+    return`<div class="grid-card" style="max-width:640px;margin:0 auto;padding:24px">
+      <h3 style="margin:0 0 8px">💳 Opłata miejscowa — konfiguracja</h3>
+      <p style="color:var(--text-muted);font-size:13px;margin:0 0 16px">Wklej adres aplikacji internetowej z arkusza „Opłata miejscowa” (Wdróż → Aplikacja internetowa) i klucz z menu <b>💳 Opłata miejscowa → Konfiguracja: klucz dla dashboardu</b>.</p>
+      <label style="font-size:12px;font-weight:600">URL aplikacji (…/exec)</label>
+      <input id="omCfgUrl" class="cfg-input" style="width:100%;padding:8px;margin:4px 0 12px;border:1px solid var(--border);border-radius:8px" placeholder="https://script.google.com/macros/s/…/exec">
+      <label style="font-size:12px;font-weight:600">Klucz dashboardu</label>
+      <input id="omCfgKey" style="width:100%;padding:8px;margin:4px 0 16px;border:1px solid var(--border);border-radius:8px" type="password">
+      <button class="btn-icon" style="background:#0f766e;color:#fff;border-color:#0f766e" onclick="omSaveCfg_()">Zapisz</button>
+    </div>`;
+  }
+  const rows=omRows_();
+  const items=_omCache?.items||{};
+  const filter=_state.omFilter||'all';
+  const days=_state.omDays||42;
+  const counts={all:0,none:0,todo:0,sent:0,paid:0,failed:0};
+  const prepared=rows.map(r=>{
+    const k=omKey_(r.resId,r.apt);
+    const it=items[k];
+    const st=omStatusOf_(it);
+    counts.all++;counts[st.key]++;
+    const osoby=omOsoby_(r);
+    const noce=omNights_(r.dataOdKey,r.dataDoKey);
+    const kwota=(it&&it.link&&st.key!=='failed')?Number(it.kwota):osoby*noce*OM_RATE;
+    return{r,k,it,st,osoby,noce,kwota};
+  });
+  const visible=prepared.filter(p=>filter==='all'||p.st.key===filter||(filter==='todo'&&p.st.key==='none'));
+  const loadingPrevio=[0,1,2].some(i=>{
+    const now=new Date();const ck=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+    return _state.data.previo?.[shiftMonthKey(ck,i)]===null;
+  });
+  const paidSum=prepared.filter(p=>p.st.key==='paid').reduce((s,p)=>s+(Number(p.it.kwota)||0),0);
+  const fBtn=(key,label)=>`<button class="nav-l2-month ${filter===key?'active':''}" onclick="omSetFilter_('${key}')">${label} <b>${key==='todo'?counts.todo+counts.none:counts[key]}</b></button>`;
+  const head=`<div class="grid-card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:14px 16px">
+    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+      ${fBtn('all','Wszystkie')}${fBtn('todo','Do wysłania')}${fBtn('sent','Wysłano')}${fBtn('paid','Opłacone')}${counts.failed?fBtn('failed','Wygasłe'):''}
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;font-size:13px">
+      <span style="color:var(--text-muted)">Przyjazdy na</span>
+      <select onchange="omSetDays_(this.value)" style="padding:6px;border:1px solid var(--border);border-radius:8px">
+        ${[14,28,42,60,90].map(d=>`<option value="${d}" ${d===days?'selected':''}>${d} dni</option>`).join('')}
+      </select>
+      <button class="btn-icon" onclick="omLoad_(true)" ${_omCache?.loading||_omCache?.checking?'disabled':''}>${_omCache?.checking?'Sprawdzam SumUp…':'↻ Sprawdź płatności'}</button>
+      <button class="btn-icon" title="Zmień URL/klucz" onclick="omResetCfg_()">⚙</button>
+    </div>
+  </div>
+  <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--text-muted);margin:4px 2px 12px">
+    <span>Opłacone: <b style="color:#166534">${paidSum.toFixed(2).replace('.',',')} zł</b></span>
+    <span>Stawka: ${OM_RATE} zł / os. / noc, noce od 01.01.2027</span>
+    ${_omCache?.error?`<span style="color:#b91c1c">⚠ ${escapeHtml(_omCache.error)}</span>`:''}
+    ${loadingPrevio?'<span>Ładuję rezerwacje Previo…</span>':''}
+  </div>`;
+  if(!visible.length){
+    return head+`<div class="grid-card" style="text-align:center;padding:40px;color:var(--text-muted)">${loadingPrevio?'Ładowanie…':'Brak przyjazdów w tym widoku.'}</div>`;
+  }
+  const byDay={};
+  visible.forEach(p=>{(byDay[p.r.dataOdKey]=byDay[p.r.dataOdKey]||[]).push(p);});
+  const dayNames=['nd','pn','wt','śr','cz','pt','sb'];
+  const fmtDay=k=>{const d=new Date(k+'T00:00:00');return`${dayNames[d.getDay()]} ${String(d.getDate()).padStart(2,'0')}.${String(d.getMonth()+1).padStart(2,'0')}`;};
+  const fmtTs=s=>{if(!s)return'';const m=String(s).match(/^(\d{4})-(\d{2})-(\d{2})T?(\d{2}:\d{2})?/);return m?`${m[3]}.${m[2]}${m[4]?' '+m[4]:''}`:s;};
+  const sections=Object.keys(byDay).sort().map(day=>{
+    const list=byDay[day];
+    const paidN=list.filter(p=>p.st.key==='paid').length;
+    const rowsHtml=list.map(p=>{
+      const{r,it,st,osoby,noce,kwota,k}=p;
+      const busy=!!_omBusy[k];
+      const a1=omArg_(r.resId),a2=omArg_(r.apt);
+      const airbnb=/airbnb/i.test(r.kanal||'');
+      const locked=it&&it.link&&(st.key==='todo'||st.key==='sent'||st.key==='paid');
+      let actions='';
+      if(busy)actions='<span style="color:var(--text-muted);font-size:12px">…</span>';
+      else if(st.key==='none')actions=`<button class="btn-icon" style="background:#0f766e;color:#fff;border-color:#0f766e" onclick="omGenerate_(${a1},${a2},false)">Generuj link</button>`;
+      else if(st.key==='failed')actions=`<button class="btn-icon" onclick="omGenerate_(${a1},${a2},true)">Generuj ponownie</button>`;
+      else if(st.key==='paid')actions=`<span style="font-size:12px;color:#166534">${fmtTs(it.paidAt)}</span>`;
+      else{
+        actions=`<button class="btn-icon" onclick="omCopy_(${a1},${a2},this)">Kopiuj link</button>
+          ${st.key==='todo'
+            ?`<button class="btn-icon" onclick="omToggleSent_(${a1},${a2},true)">✓ Wysłano</button>`
+            :`<span style="font-size:12px;color:#92400e">${fmtTs(it.sentAt)}</span><button class="btn-icon" title="Cofnij" onclick="omToggleSent_(${a1},${a2},false)">↺</button>`}
+          <button class="btn-icon" title="Nowy link (np. inna liczba osób)" onclick="omGenerate_(${a1},${a2},true)">⟳</button>`;
+      }
+      return`<tr style="border-top:1px solid var(--border)">
+        <td style="padding:8px 6px;font-weight:700;white-space:nowrap">${escapeHtml(r.apt)}</td>
+        <td style="padding:8px 6px">${escapeHtml(r.gosc||'—')}<div style="font-size:11px;color:var(--text-muted)">${escapeHtml(r.kanal||'')}${airbnb?' · link wklej w czacie Airbnb':''} · <span style="cursor:pointer" title="Kopiuj nr rezerwacji" onclick="copyTextToClipboard(${a1})">#${escapeHtml(r.resId)}</span></div></td>
+        <td style="padding:8px 6px;white-space:nowrap;font-size:13px">${fmtDay(r.dataOdKey)} → ${fmtDay(r.dataDoKey)}<div style="font-size:11px;color:var(--text-muted)">${noce} noc${noce===1?'':noce<5?'e':'y'} płatne</div></td>
+        <td style="padding:8px 6px;white-space:nowrap">${locked?`<b>${Number(it.osoby)||osoby}</b>`:`<input type="number" min="0" value="${osoby}" style="width:52px;padding:4px;border:1px solid var(--border);border-radius:6px" onchange="omSetOsoby_(${a1},${a2},this.value)">`} os.</td>
+        <td style="padding:8px 6px;font-weight:700;white-space:nowrap">${(Number(kwota)||0).toFixed(2).replace('.',',')} zł</td>
+        <td style="padding:8px 6px"><span style="background:${st.bg};color:${st.fg};font-size:11px;font-weight:700;padding:3px 8px;border-radius:10px;white-space:nowrap">${st.label}</span></td>
+        <td style="padding:8px 6px;text-align:right;white-space:nowrap">${actions}</td>
+      </tr>`;
+    }).join('');
+    return`<div class="grid-card" style="padding:12px 14px;margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+        <b style="font-size:14px">${fmtDay(day)}</b>
+        <span style="font-size:12px;color:var(--text-muted)">opłacone ${paidN}/${list.length}</span>
+      </div>
+      <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px">${rowsHtml}</table></div>
+    </div>`;
+  }).join('');
+  return head+sections;
 }
 
 function setSection(s){
