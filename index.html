@@ -13226,9 +13226,42 @@ const AUTO_PAYMENTS=[
   },
 ];
 
+// Naprawa starego błędu: auto-płatności zapisywały się z recur:'monthly', więc każda
+// kolejna kopia rozwijała się co miesiąc i terminy dublowały się (ZUS x7 itd.).
+// Zostawiamy tylko wpis o id `${prefix}-${data}` na jego własnej dacie, bez powtarzania.
+function cleanupAutoPayments_(events){
+  const prefixes=AUTO_PAYMENTS.map(a=>a.prefix);
+  const autoRe=new RegExp('^('+prefixes.join('|')+')-(\\d{4}-\\d{2}-\\d{2})$');
+  const done=getDoneEvents();
+  let changed=false,doneChanged=false;
+  Object.keys(events).forEach(dk=>{
+    const list=Array.isArray(events[dk])?events[dk]:[];
+    const kept=[];const seen=new Set();
+    list.forEach(e=>{
+      const m=e&&e.id?String(e.id).match(autoRe):null;
+      if(!m){kept.push(e);return;}
+      const pref=m[1],ownId=`${pref}-${dk}`;
+      if(e.id!==ownId){
+        // kopia z rozwinięcia — przenieś ewentualne „wykonane” na właściwy wpis
+        if(done[`${dk}__${e.id}`]&&list.some(x=>x&&x.id===ownId)&&!done[`${dk}__${ownId}`]){
+          done[`${dk}__${ownId}`]=done[`${dk}__${e.id}`];doneChanged=true;
+        }
+        changed=true;return;
+      }
+      if(seen.has(ownId)){changed=true;return;}
+      seen.add(ownId);
+      if(e.recur!=='none'){changed=true;kept.push({...e,recur:'none'});}
+      else kept.push(e);
+    });
+    if(kept.length)events[dk]=kept;else{delete events[dk];}
+  });
+  if(doneChanged){_doneCache=done;localStorage.setItem('kal_done',JSON.stringify(done));syncPushDone(done);}
+  return changed;
+}
+
 function ensureAutoPayments(){
   const events=getKalEvents();
-  let changed=false;
+  let changed=cleanupAutoPayments_(events);
   AUTO_PAYMENTS.forEach(({prefix,day,title,desc})=>{
     const dates=generatePaymentDates(day);
     dates.forEach(dk=>{
@@ -13240,7 +13273,7 @@ function ensureAutoPayments(){
           id:`${prefix}-${dk}`,
           title,desc,
           cat:'platnosc',
-          recur:'monthly',
+          recur:'none',
           isAuto:true,
         });
         changed=true;
