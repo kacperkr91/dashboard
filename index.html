@@ -4406,7 +4406,7 @@ function getRoleLabel(role){
   return String(role||'').toLowerCase()==='admin'?'Admin':'Użytkownik';
 }
 function getModuleOrder(){
-  return['oblozenie','rental','media','media-gaz','ksef','apartments','kontakty','housekeeping','otv','otv-new','summary','previo','agata-faktura','czynsze','laundry-textiles','parking-cards','artur-payments','tasks','booking-payout','dyzury','kalendarz','noty','goscie','legislacja','parking','oplata'];
+  return['oblozenie','rental','media','media-gaz','ksef','apartments','kontakty','housekeeping','otv','otv-new','summary','previo','agata-faktura','czynsze','laundry-textiles','parking-cards','artur-payments','tasks','booking-payout','dyzury','kalendarz','noty','goscie','legislacja','parking','oplata','doplaty'];
 }
 const DASHBOARD_MODULE_LABELS={
   oblozenie:'Start',
@@ -4435,7 +4435,8 @@ const DASHBOARD_MODULE_LABELS={
   goscie:'Goście',
   legislacja:'Legislacja',
   parking:'Parking',
-  oplata:'Opłata miejscowa'
+  oplata:'Opłata miejscowa',
+  doplaty:'Dopłaty'
 };
 function hasModuleAccess(section){
   if(section==='agata-faktura')return canViewAgataFaktura();
@@ -16314,6 +16315,11 @@ async function prefetchSecondaryModules(){
 }
 
 function ensureSectionDataLoaded(section){
+  if(section==='doplaty'){
+    dpEnsurePrevio_();
+    if(!_dpCache)dpLoad_(true);
+    return false;
+  }
   if(section==='oplata'){
     omEnsurePrevio_();
     if(!_omCache)omLoad_(true);
@@ -16687,6 +16693,7 @@ function renderApp(){
     ${navButton('noty','Noty','🧾','background:#475569;border-color:#475569;color:#fff')}
     ${navButton('goscie','Goście','🌍','background:#0e7490;border-color:#0e7490;color:#fff')}
     ${navButton('oplata','Opłata miejscowa','💳','background:#0f766e;border-color:#0f766e;color:#fff')}
+    ${navButton('doplaty','Dopłaty','🕐','background:#0f766e;border-color:#0f766e;color:#fff')}
     ${(()=>{
       if(!hasModuleAccess('legislacja'))return'';
       const n=legNewCount_();
@@ -16814,6 +16821,8 @@ function renderApp(){
     content=buildGoscieView();
   } else if(section==='oplata'){
     content=buildOplataView();
+  } else if(section==='doplaty'){
+    content=buildDoplatyView();
   } else if(section==='legislacja'){
     content=buildLegislacjaView();
   } else if(section==='oblozenie'){
@@ -17238,6 +17247,268 @@ function buildOplataView(){
     </div>`;
   }).join('');
   return head+sections;
+}
+
+/* ── Dopłaty (early check-in / late check-out / inne) — linki SumUp ──
+   Backend: ta sama aplikacja internetowa co Opłata miejscowa (zakładka „Dopłaty”). */
+const DP_PRESETS={
+  early:{label:'Early check-in',hours:{'14:00':50,'13:00':100},def:'14:00'},
+  late:{label:'Late check-out',hours:{'12:00':50,'13:00':100},def:'12:00'},
+  inne:{label:'Inne',hours:{},def:''},
+};
+let _dpCache=null;   // {items:[], loading, checking, error}
+let _dpBusy=false;
+function dpS_(){
+  if(!_state.dp)_state.dp={mode:'in',day:dateKey(new Date()),q:'',form:null};
+  return _state.dp;
+}
+async function dpLoad_(withCheck=false){
+  if(!omCfg_().url){if(_state.section==='doplaty')renderApp();return;}
+  _dpCache={...(_dpCache||{items:[]}),loading:true,error:null};
+  if(_state.section==='doplaty')omRerenderSection_('doplaty');
+  try{
+    const d=await omCall_('dpList');
+    _dpCache={items:d.items||[],loading:false,error:null};
+    if(_state.section==='doplaty')omRerenderSection_('doplaty');
+    if(withCheck){
+      _dpCache.checking=true;
+      if(_state.section==='doplaty')omRerenderSection_('doplaty');
+      const c=await omCall_('dpCheck');
+      _dpCache={items:c.items||[],loading:false,checking:false,error:null};
+    }
+  }catch(e){_dpCache={...(_dpCache||{items:[]}),loading:false,checking:false,error:e.message||'Błąd'};}
+  if(_state.section==='doplaty')omRerenderSection_('doplaty');
+}
+function omRerenderSection_(sec){
+  if(_state.section!==sec)return;
+  const y=window.scrollY;
+  renderApp();
+  requestAnimationFrame(()=>window.scrollTo(0,y));
+}
+function dpEnsurePrevio_(){
+  const now=new Date();
+  const ck=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+  const keys=[-1,0,1,2].map(i=>shiftMonthKey(ck,i)).filter(Boolean);
+  const missing=keys.filter(k=>_state.data.previo?.[k]===undefined);
+  if(!missing.length)return;
+  Promise.allSettled(missing.map(k=>loadPrevioMonthIntoState(k))).then(()=>{
+    if(_state.section==='doplaty')omRerenderSection_('doplaty');
+  });
+}
+function dpAllRows_(){
+  const seen=new Set(),out=[];
+  Object.values(_state.data.previo||{}).forEach(month=>{
+    const rows=Array.isArray(month)?month:(Array.isArray(month?.rows)?month.rows:[]);
+    rows.forEach(r=>{
+      if(r.cancelled||!r.dataOdKey||!r.dataDoKey)return;
+      const k=omKey_(r.resId,r.apt);
+      if(seen.has(k))return;
+      seen.add(k);out.push(r);
+    });
+  });
+  return out;
+}
+function dpNorm_(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l');}
+function dpSetMode_(m){dpS_().mode=m;dpS_().form=null;omRerenderSection_('doplaty');}
+function dpShiftDay_(delta){
+  const s=dpS_();const d=new Date(s.day+'T00:00:00');d.setDate(d.getDate()+delta);
+  s.day=dateKey(d);s.form=null;omRerenderSection_('doplaty');
+}
+function dpSetDay_(v){if(!v)return;dpS_().day=v;dpS_().form=null;omRerenderSection_('doplaty');}
+function dpToday_(){dpS_().day=dateKey(new Date());dpS_().form=null;omRerenderSection_('doplaty');}
+let _dpSearchTimer=null;
+function dpSetQ_(v){
+  dpS_().q=v;
+  clearTimeout(_dpSearchTimer);
+  _dpSearchTimer=setTimeout(()=>{
+    omRerenderSection_('doplaty');
+    requestAnimationFrame(()=>{
+      const el=document.getElementById('dpSearch');
+      if(el){el.focus();const n=el.value.length;try{el.setSelectionRange(n,n);}catch(e){}}
+    });
+  },250);
+}
+function dpFmtD_(k){const m=String(k||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${m[3]}.${m[2]}`:k;}
+function dpAutoOpis_(r,f){
+  const p=DP_PRESETS[f.typ];
+  if(f.typ==='inne')return`${f.wlasny||''}${f.wlasny?' – ':''}${r.apt}, rez. ${r.resId}`;
+  const day=f.typ==='early'?r.dataOdKey:r.dataDoKey;
+  return`${p.label} ${f.godz} – ${r.apt}, rez. ${r.resId} (${dpFmtD_(day)})`;
+}
+function dpOpenForm_(rez,apt){
+  const s=dpS_();
+  const typ=s.mode==='out'?'late':'early';
+  const p=DP_PRESETS[typ];
+  s.form={rez:String(rez),apt:String(apt),typ,godz:p.def,kwota:p.hours[p.def]??'',opis:'',opisEdited:false,wlasny:''};
+  const r=dpAllRows_().find(x=>String(x.resId)===String(rez)&&String(x.apt)===String(apt));
+  if(r)s.form.opis=dpAutoOpis_(r,s.form);
+  omRerenderSection_('doplaty');
+}
+function dpCloseForm_(){dpS_().form=null;omRerenderSection_('doplaty');}
+function dpFormRow_(){
+  const f=dpS_().form;if(!f)return null;
+  return dpAllRows_().find(x=>String(x.resId)===f.rez&&String(x.apt)===f.apt)||null;
+}
+function dpSetTyp_(typ){
+  const f=dpS_().form;if(!f)return;
+  const p=DP_PRESETS[typ];
+  f.typ=typ;f.godz=p.def;f.kwota=p.hours[p.def]??'';
+  const r=dpFormRow_();if(r&&!f.opisEdited)f.opis=dpAutoOpis_(r,f);
+  omRerenderSection_('doplaty');
+}
+function dpSetGodz_(v){
+  const f=dpS_().form;if(!f)return;
+  f.godz=v;
+  const preset=DP_PRESETS[f.typ].hours[v];
+  if(preset!==undefined)f.kwota=preset;
+  const r=dpFormRow_();if(r&&!f.opisEdited)f.opis=dpAutoOpis_(r,f);
+  const kw=document.getElementById('dpKwota');if(kw&&preset!==undefined)kw.value=preset;
+  const op=document.getElementById('dpOpis');if(op&&!f.opisEdited)op.value=f.opis;
+}
+function dpSetWlasny_(v){
+  const f=dpS_().form;if(!f)return;
+  f.wlasny=v;
+  const r=dpFormRow_();if(r&&!f.opisEdited){f.opis=dpAutoOpis_(r,f);const op=document.getElementById('dpOpis');if(op)op.value=f.opis;}
+}
+function dpSetKwota_(v){const f=dpS_().form;if(f)f.kwota=v;}
+function dpSetOpis_(v){const f=dpS_().form;if(f){f.opis=v;f.opisEdited=true;}}
+async function dpSubmit_(){
+  const f=dpS_().form;const r=dpFormRow_();
+  if(!f||!r)return;
+  const kw=parseFloat(String(f.kwota).replace(',','.'));
+  if(!(kw>0)){alert('Podaj kwotę.');return;}
+  if(!String(f.opis||'').trim()){alert('Podaj opis.');return;}
+  _dpBusy=true;omRerenderSection_('doplaty');
+  try{
+    const d=await omCall_('dpCreate',{rez:r.resId,apt:r.apt,gosc:r.gosc||'',typ:f.typ,godz:f.typ==='inne'?'':f.godz,kwota:String(kw),opis:f.opis.trim()});
+    _dpCache=_dpCache||{items:[]};
+    _dpCache.items=[...(_dpCache.items||[]),d.item];
+    dpS_().form=null;
+  }catch(e){alert('Nie udało się wygenerować linku: '+(e.message||e));}
+  _dpBusy=false;omRerenderSection_('doplaty');
+}
+function dpItem_(id){return(_dpCache?.items||[]).find(x=>x.id===id);}
+function dpCopy_(id,btn){const it=dpItem_(id);if(it?.link)copyTextToClipboard(it.link,btn);}
+function dpShare_(id,btn){
+  const it=dpItem_(id);if(!it?.link)return;
+  const text=`${it.opis}: ${(Number(it.kwota)||0).toFixed(2)} PLN. Payment link / Link do płatności:`;
+  if(navigator.share)navigator.share({title:it.opis,text,url:it.link}).catch(()=>{});
+  else copyTextToClipboard(`${text} ${it.link}`,btn);
+}
+async function dpToggleSent_(id,on){
+  try{
+    const d=await omCall_('dpSent',{id,v:on?'1':'0'});
+    _dpCache.items=(_dpCache.items||[]).map(x=>x.id===id?d.item:x);
+  }catch(e){alert('Błąd: '+(e.message||e));}
+  omRerenderSection_('doplaty');
+}
+function dpStatus_(it){
+  if(it.status==='PAID')return{key:'paid',label:'Opłacone',bg:'#dcfce7',fg:'#166534'};
+  if(it.status&&it.status!=='PENDING')return{key:'failed',label:it.status==='EXPIRED'?'Wygasło':'Nieudane',bg:'#fee2e2',fg:'#991b1b'};
+  if(it.sentAt)return{key:'sent',label:'Wysłano',bg:'#fef3c7',fg:'#92400e'};
+  return{key:'todo',label:'Nie wysłano',bg:'#e0e7ff',fg:'#3730a3'};
+}
+function buildDoplatyView(){
+  if(!omCfg_().url){
+    return`<div class="grid-card" style="max-width:640px;margin:0 auto;padding:24px;text-align:center">
+      <div style="font-size:15px;font-weight:700;margin-bottom:8px">Dopłaty korzystają z tej samej konfiguracji co Opłata miejscowa</div>
+      <button class="btn-icon" onclick="setSection('oplata')">Przejdź do Opłaty miejscowej, aby wkleić URL i klucz</button></div>`;
+  }
+  const s=dpS_();
+  const all=dpAllRows_();
+  const q=dpNorm_(s.q.trim());
+  let rows;
+  if(q){
+    rows=all.filter(r=>dpNorm_(`${r.gosc} ${r.resId} ${r.voucher||''} ${r.apt}`).includes(q))
+      .sort((a,b)=>b.dataOdKey.localeCompare(a.dataOdKey)).slice(0,60);
+  }else{
+    const field=s.mode==='out'?'dataDoKey':'dataOdKey';
+    rows=all.filter(r=>r[field]===s.day).sort((a,b)=>String(a.apt).localeCompare(String(b.apt)));
+  }
+  const items=_dpCache?.items||[];
+  const byRes={};
+  items.forEach(it=>{(byRes[omKey_(it.rez,it.apt)]=byRes[omKey_(it.rez,it.apt)]||[]).push(it);});
+  const dayItems=items.filter(it=>rows.some(r=>String(r.resId)===it.rez&&String(r.apt)===it.apt));
+  const paidSum=dayItems.filter(it=>it.status==='PAID').reduce((a,it)=>a+(Number(it.kwota)||0),0);
+  const d=new Date(s.day+'T00:00:00');
+  const dn=['niedziela','poniedziałek','wtorek','środa','czwartek','piątek','sobota'][d.getDay()];
+  const isToday=s.day===dateKey(new Date());
+  const tBtn=(m,l)=>`<button class="nav-l2-month ${s.mode===m?'active':''}" onclick="dpSetMode_('${m}')">${l}</button>`;
+  const head=`<div class="grid-card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:14px 16px">
+    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+      ${tBtn('in','Zameldowania')}${tBtn('out','Wymeldowania')}
+      <span style="width:8px"></span>
+      <button class="btn-icon" onclick="dpShiftDay_(-1)">‹</button>
+      <input type="date" value="${s.day}" onchange="dpSetDay_(this.value)" style="padding:6px;border:1px solid var(--border);border-radius:8px">
+      <button class="btn-icon" onclick="dpShiftDay_(1)">›</button>
+      ${isToday?'':'<button class="btn-icon" onclick="dpToday_()">Dziś</button>'}
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+      <input id="dpSearch" type="search" placeholder="Szukaj: nazwisko, imię, nr rezerwacji" value="${escapeHtml(s.q)}" oninput="dpSetQ_(this.value)" style="min-width:240px;padding:7px 10px;border:1px solid var(--border);border-radius:8px">
+      <button class="btn-icon" onclick="dpLoad_(true)" ${_dpCache?.loading||_dpCache?.checking?'disabled':''}>${_dpCache?.checking?'Sprawdzam SumUp…':'↻ Sprawdź płatności'}</button>
+    </div>
+  </div>
+  <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--text-muted);margin:4px 2px 12px">
+    <span>${q?`Wyniki wyszukiwania: ${rows.length}`:`${s.mode==='out'?'Wymeldowania':'Zameldowania'} · ${dn} ${dpFmtD_(s.day)} · ${rows.length}`}</span>
+    <span>Opłacone dopłaty w widoku: <b style="color:#166534">${paidSum.toFixed(2).replace('.',',')} zł</b></span>
+    ${_dpCache?.error?`<span style="color:#b91c1c">⚠ ${escapeHtml(_dpCache.error)}</span>`:''}
+  </div>`;
+  if(!rows.length){
+    const loading=Object.values(_state.data.previo||{}).some(v=>v===null);
+    return head+`<div class="grid-card" style="text-align:center;padding:40px;color:var(--text-muted)">${loading?'Ładowanie rezerwacji…':'Brak rezerwacji w tym widoku.'}</div>`;
+  }
+  const f=s.form;
+  const cards=rows.map(r=>{
+    const k=omKey_(r.resId,r.apt);
+    const a1=omArg_(r.resId),a2=omArg_(r.apt);
+    const list=(byRes[k]||[]).slice().sort((x,y)=>String(x.createdAt).localeCompare(String(y.createdAt)));
+    const chips=list.map(it=>{
+      const st=dpStatus_(it);const ai=omArg_(it.id);
+      const acts=st.key==='paid'?`<span style="font-size:12px;color:#166534">${dpFmtD_(it.paidAt)} ${String(it.paidAt).slice(11,16)}</span>`
+        :st.key==='failed'?''
+        :`${navigator.share?`<button class="btn-icon" style="background:#0f766e;color:#fff;border-color:#0f766e" onclick="dpShare_(${ai},this)">Udostępnij</button>`:''}<button class="btn-icon" onclick="dpCopy_(${ai},this)">Kopiuj link</button>${st.key==='todo'?`<button class="btn-icon" onclick="dpToggleSent_(${ai},true)">✓ Wysłano</button>`:`<button class="btn-icon" title="Cofnij wysłanie" onclick="dpToggleSent_(${ai},false)">↺</button>`}`;
+      return`<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin-top:6px">
+        <div style="min-width:0;flex:1 1 240px"><div style="font-size:13px;font-weight:600">${escapeHtml(it.opis)}</div></div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end">
+          <b style="white-space:nowrap">${(Number(it.kwota)||0).toFixed(2).replace('.',',')} zł</b>
+          <span style="background:${st.bg};color:${st.fg};font-size:11px;font-weight:700;padding:3px 8px;border-radius:10px;white-space:nowrap">${st.label}</span>
+          ${acts}
+        </div>
+      </div>`;
+    }).join('');
+    let form='';
+    if(f&&f.rez===String(r.resId)&&f.apt===String(r.apt)){
+      const p=DP_PRESETS[f.typ];
+      const hourOpts=f.typ==='inne'?'':`<label style="font-size:12px">Godzina<br><input type="time" step="900" value="${f.godz}" onchange="dpSetGodz_(this.value)" style="padding:6px;border:1px solid var(--border);border-radius:8px"></label>
+        <div style="display:flex;gap:4px;align-items:flex-end">${Object.entries(p.hours).map(([h,v])=>`<button class="btn-icon" onclick="dpSetGodz_('${h}');document.querySelector('#dpForm input[type=time]').value='${h}'">${h} · ${v} zł</button>`).join('')}</div>`;
+      form=`<div id="dpForm" style="border:1px solid #0f766e;border-radius:10px;padding:12px;margin-top:8px;background:#f0fdfa">
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
+          ${['early','late','inne'].map(t=>`<button class="nav-l2-month ${f.typ===t?'active':''}" onclick="dpSetTyp_('${t}')">${DP_PRESETS[t].label}</button>`).join('')}
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:10px">
+          ${hourOpts}
+          ${f.typ==='inne'?`<label style="font-size:12px;flex:1 1 220px">Za co<br><input value="${escapeHtml(f.wlasny)}" oninput="dpSetWlasny_(this.value)" placeholder="np. dodatkowe sprzątanie" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:8px"></label>`:''}
+          <label style="font-size:12px">Kwota (zł)<br><input id="dpKwota" type="number" inputmode="decimal" min="0" step="1" value="${f.kwota}" oninput="dpSetKwota_(this.value)" style="width:100px;padding:6px;border:1px solid var(--border);border-radius:8px"></label>
+        </div>
+        <label style="font-size:12px;display:block;margin-bottom:10px">Opis w linku (widzi gość)<br><input id="dpOpis" value="${escapeHtml(f.opis)}" oninput="dpSetOpis_(this.value)" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:8px"></label>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button class="btn-icon" onclick="dpCloseForm_()">Anuluj</button>
+          <button class="btn-icon" style="background:#0f766e;color:#fff;border-color:#0f766e" ${_dpBusy?'disabled':''} onclick="dpSubmit_()">${_dpBusy?'Generuję…':'Generuj link'}</button>
+        </div>
+      </div>`;
+    }
+    return`<div class="grid-card" style="padding:12px 14px;margin-bottom:10px">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center">
+        <div style="min-width:0">
+          <div><b style="font-size:14px">${escapeHtml(r.apt)}</b> · ${escapeHtml(r.gosc||'—')}</div>
+          <div style="font-size:12px;color:var(--text-muted)">${escapeHtml(r.kanal||'')} · <span style="cursor:pointer" title="Kopiuj nr rezerwacji" onclick="copyTextToClipboard(${a1})">#${escapeHtml(r.resId)}</span> · ${dpFmtD_(r.dataOdKey)} → ${dpFmtD_(r.dataDoKey)}${r.osoby?` · ${r.osoby} os.`:''}</div>
+        </div>
+        ${f&&f.rez===String(r.resId)&&f.apt===String(r.apt)?'':`<button class="btn-icon" onclick="dpOpenForm_(${a1},${a2})">+ Dopłata</button>`}
+      </div>
+      ${chips}${form}
+    </div>`;
+  }).join('');
+  return head+cards;
 }
 
 function setSection(s){
