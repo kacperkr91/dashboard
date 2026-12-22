@@ -34,6 +34,8 @@
   .chip{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:9px;margin-top:8px}
   .chip .l1{display:flex;justify-content:space-between;gap:8px;font-size:14px}
   .chip .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px}
+  .url{display:block;margin-top:6px;font-size:12px;color:#0f766e;word-break:break-all;user-select:all;-webkit-user-select:all}
+  .btn.del{color:#b91c1c;border-color:#fecaca}
   .badge{font-size:11px;font-weight:700;padding:3px 8px;border-radius:10px;white-space:nowrap}
   .form{border:1.5px solid #0f766e;background:#f0fdfa;border-radius:12px;padding:10px;margin-top:10px}
   .form label{font-size:12px;color:#334155;display:block}
@@ -64,7 +66,7 @@ const arg=v=>esc(JSON.stringify(String(v??'')));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l');
 const cfg=()=>({url:localStorage.getItem('om_url')||'',key:localStorage.getItem('om_key')||''});
 
-const S={om:[],lf:'wait',man:{klient:'',opis:'',kwota:''},mode:'in',day:dk(new Date()),q:'',form:null,busy:false,resv:[],items:[],loading:false,checking:false,error:'',ts:0};
+const S={delKey:'',om:[],lf:'wait',man:{klient:'',opis:'',kwota:''},mode:'in',day:dk(new Date()),q:'',form:null,busy:false,resv:[],items:[],loading:false,checking:false,error:'',ts:0};
 try{const c=JSON.parse(localStorage.getItem(LS_DATA)||'null');if(c){S.resv=c.resv||[];S.items=c.items||[];S.om=c.om||[];S.ts=c.ts||0;}}catch(e){}
 
 async function call(action,params={}){
@@ -122,13 +124,13 @@ function setO(v){S.form.opis=v;S.form.opisEdited=true;}
 async function submit(){
   const f=S.form,r=findRow(f.rez,f.apt);if(!r)return;
   const kw=parseFloat(String(f.kwota).replace(',','.'));
-  if(!(kw>0))return alert('Podaj kwotę.');
-  if(!String(f.opis||'').trim())return alert('Podaj opis.');
+  if(!(kw>0))return note('Podaj kwotę.');
+  if(!String(f.opis||'').trim())return note('Podaj opis.');
   S.busy=true;render();
   try{
     const d=await call('dpCreate',{rez:r.resId,apt:r.apt,gosc:r.gosc,typ:f.typ,godz:f.typ==='inne'?'':f.godz,kwota:String(kw),opis:f.opis.trim()});
     S.items.push(d.item);save();S.form=null;
-  }catch(e){alert('Nie udało się: '+e.message);}
+  }catch(e){note('Nie udało się: '+e.message);}
   S.busy=false;render();
 }
 const item=id=>S.items.find(i=>i.id===id);
@@ -143,7 +145,7 @@ function share(id){
   navigator.share({title:it.opis,text,url:it.link}).catch(()=>{});
 }
 async function sent(id,on){
-  try{const d=await call('dpSent',{id,v:on?'1':'0'});S.items=S.items.map(x=>x.id===id?d.item:x);save();}catch(e){alert(e.message);}
+  try{const d=await call('dpSent',{id,v:on?'1':'0'});S.items=S.items.map(x=>x.id===id?d.item:x);save();}catch(e){note(e.message);}
   render();
 }
 function status(it){
@@ -154,7 +156,7 @@ function status(it){
 }
 function saveCfg(){
   const u=document.getElementById('cu').value.trim(),k=document.getElementById('ck').value.trim();
-  if(!u||!k)return alert('Podaj URL i klucz.');
+  if(!u||!k)return note('Podaj URL i klucz.');
   localStorage.setItem('om_url',u);localStorage.setItem('om_key',k);boot();
 }
 function resetCfg(){if(confirm('Zmienić URL / klucz?')){localStorage.removeItem('om_url');localStorage.removeItem('om_key');render();}}
@@ -163,22 +165,24 @@ function setMan(k,v){S.man[k]=v;}
 async function submitMan(){
   const m=S.man;
   const kw=parseFloat(String(m.kwota).replace(',','.'));
-  if(!String(m.opis).trim())return alert('Wpisz za co.');
-  if(!(kw>0))return alert('Podaj kwotę.');
+  if(!String(m.opis).trim())return note('Wpisz za co.');
+  if(!(kw>0))return note('Podaj kwotę.');
   const opis=String(m.opis).trim()+(m.klient.trim()?` – ${m.klient.trim()}`:'');
   S.busy=true;render();
   try{
     const d=await call('dpCreate',{rez:'',apt:'',gosc:m.klient.trim(),typ:'reczna',godz:'',kwota:String(kw),opis});
     S.items.push(d.item);save();S.man={klient:'',opis:'',kwota:''};
-  }catch(e){alert('Nie udało się: '+e.message);}
+  }catch(e){note('Nie udało się: '+e.message);}
   S.busy=false;render();
 }
 function chipHtml(it){
   const[l,bg,fg,key]=status(it);const ai=arg(it.id);
   const acts=key==='paid'?`<span style="font-size:12px;color:#166534">zapłacono ${fd(it.paidAt)} ${String(it.paidAt).slice(11,16)}</span>`:key==='failed'?'':
     `${navigator.share?`<button class="btn pri" onclick="share(${ai})">Udostępnij</button>`:''}<button class="btn" onclick="copyLink(${ai},this)">Kopiuj</button>${key==='todo'?`<button class="btn" onclick="sent(${ai},true)">✓ Wysłano</button>`:`<button class="btn" onclick="sent(${ai},false)">↺</button>`}`;
+  const del=key==='paid'?'':delBtn('d:'+it.id);
   return`<div class="chip"><div class="l1"><span>${esc(it.opis)}</span><b style="white-space:nowrap">${(+it.kwota||0).toFixed(2).replace('.',',')} zł</b></div>
-    <div class="acts"><span class="badge" style="background:${bg};color:${fg};align-self:center;margin-right:auto">${l}</span>${acts}</div></div>`;
+    ${it.link&&key!=='failed'?`<a class="url" href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.link)}</a>`:''}
+    <div class="acts"><span class="badge" style="background:${bg};color:${fg};align-self:center;margin-right:auto">${l}</span>${acts}${del}</div></div>`;
 }
 function renderManual(){
   const m=S.man;
@@ -201,6 +205,29 @@ function allLinks(){
     return{key:'o:'+it.rez+'|'+it.apt,src:'om',rez:it.rez,apt:it.apt,title:`Opłata miejscowa – ${it.apt}${it.gosc?' – '+it.gosc:''}, rez. ${ref}`,kind:'Opłata miejscowa',kwota:it.kwota,link:it.link,status:it.status,sentAt:it.sentAt,paidAt:it.paidAt,createdAt:''};});
   return a.concat(b);
 }
+function note(msg){
+  let t=document.getElementById('toast');
+  if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','alert');t.style.cssText='position:fixed;left:10px;right:10px;bottom:calc(14px + env(safe-area-inset-bottom));background:#7f1d1d;color:#fff;padding:12px 14px;border-radius:10px;font-size:14px;z-index:20;box-shadow:0 4px 12px rgba(0,0,0,.2)';document.body.appendChild(t);}
+  t.textContent=msg;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>{t.style.display='none';},6000);
+}
+function askDel(key){S.delKey=key;render();}
+function cancelDel(){S.delKey='';render();}
+async function doDel(key){
+  S.delKey='';
+  const x=lnk(key);if(!x){render();return;}
+  try{
+    if(x.src==='dp'){await call('dpDelete',{id:x.id});S.items=S.items.filter(i=>i.id!==x.id);}
+    else{await call('omDelete',{rez:x.rez,apt:x.apt});S.om=S.om.map(i=>(i.rez===x.rez&&i.apt===x.apt)?{...i,link:'',status:'',sentAt:'',paidAt:''}:i);}
+    save();
+  }catch(e){note('Nie udało się usunąć: '+e.message);}
+  render();
+}
+function delBtn(key){
+  const ak=arg(key);
+  return S.delKey===key
+    ?`<button class="btn del" style="background:#b91c1c;color:#fff;border-color:#b91c1c" onclick="doDel(${ak})">Na pewno usunąć</button><button class="btn" onclick="cancelDel()">Anuluj</button>`
+    :`<button class="btn del" onclick="askDel(${ak})">Usuń</button>`;
+}
 function setLf(v){S.lf=v;render();}
 function lnk(key){return allLinks().find(x=>x.key===key);}
 function lCopy(key,btn){const x=lnk(key);if(!x)return;const done=()=>{const t=btn.textContent;btn.textContent='Skopiowano';setTimeout(()=>btn.textContent=t,1200);};if(navigator.clipboard)navigator.clipboard.writeText(x.link).then(done).catch(()=>prompt('Skopiuj:',x.link));else prompt('Skopiuj:',x.link);}
@@ -211,7 +238,7 @@ async function lSent(key,on){
     if(x.src==='dp'){const d=await call('dpSent',{id:x.id,v:on?'1':'0'});S.items=S.items.map(i=>i.id===x.id?d.item:i);}
     else{const d=await call('sent',{rez:x.rez,apt:x.apt,v:on?'1':'0'});S.om=S.om.map(i=>(i.rez===x.rez&&i.apt===x.apt)?{...i,...d.item}:i);}
     save();
-  }catch(e){alert(e.message);}
+  }catch(e){note(e.message);}
   render();
 }
 function renderLinks(){
@@ -225,8 +252,10 @@ function renderLinks(){
     const[l,bg,fg,key]=status(x);const ak=arg(x.key);
     const acts=key==='paid'||key==='failed'?'':`${navigator.share?`<button class="btn pri" onclick="lShare(${ak})">Udostępnij</button>`:''}<button class="btn" onclick="lCopy(${ak},this)">Kopiuj</button>${key==='todo'?`<button class="btn" onclick="lSent(${ak},true)">✓ Wysłano</button>`:`<button class="btn" onclick="lSent(${ak},false)">↺</button>`}`;
     const when=key==='paid'?`zapłacono ${fd(x.paidAt)} ${String(x.paidAt).slice(11,16)}`:x.sentAt?`wysłano ${fd(x.sentAt)} ${String(x.sentAt).slice(11,16)}`:x.createdAt?`utworzono ${fd(x.createdAt)} ${String(x.createdAt).slice(11,16)}`:'';
+    const del=key==='paid'?'':delBtn(x.key);
     return`<div class="chip"><div class="sub" style="margin:0 0 3px">${x.kind}</div><div class="l1"><span>${esc(x.title)}</span><b style="white-space:nowrap">${(+x.kwota||0).toFixed(2).replace('.',',')} zł</b></div>
-      <div class="acts"><span class="badge" style="background:${bg};color:${fg};align-self:center">${l}</span><span class="sub" style="align-self:center;margin:0 auto 0 4px">${when}</span>${acts}</div></div>`;
+      ${key!=='failed'?`<a class="url" href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.link)}</a>`:''}
+      <div class="acts"><span class="badge" style="background:${bg};color:${fg};align-self:center">${l}</span><span class="sub" style="align-self:center;margin:0 auto 0 4px">${when}</span>${acts}${del}</div></div>`;
   }).join('');
   return`<div class="row" style="margin:2px 0 10px;gap:6px">${fb('wait','Czeka')}${fb('paid','Opłacone')}${fb('failed','Wygasłe')}${fb('all','Wszystkie')}</div>
     <div class="info"><span>${list.length} link(ów)</span><span>Suma: <b>${sum(list)} zł</b> · opłacone łącznie: <b style="color:#166534">${sum(groups.paid)} zł</b></span></div>
