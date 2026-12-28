@@ -69,11 +69,21 @@ const cfg=()=>({url:localStorage.getItem('om_url')||'',key:localStorage.getItem(
 const S={delKey:'',om:[],lf:'wait',man:{klient:'',opis:'',kwota:''},mode:'in',day:dk(new Date()),q:'',form:null,busy:false,resv:[],items:[],loading:false,checking:false,error:'',ts:0};
 try{const c=JSON.parse(localStorage.getItem(LS_DATA)||'null');if(c){S.resv=c.resv||[];S.items=c.items||[];S.om=c.om||[];S.ts=c.ts||0;}}catch(e){}
 
-async function call(action,params={}){
+async function call(action,params={},retry=true){
   const{url,key}=cfg();
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(url))
+    throw new Error('Zły URL w ⚙ – musi wyglądać tak: https://script.google.com/macros/s/…/exec');
   const q=new URLSearchParams({action,k:key,...params});
-  const r=await fetch(`${url}?${q}`);const d=await r.json();
-  if(d.error)throw new Error(d.error==='unauthorized'?'Zły klucz':d.error);
+  let r,t;
+  try{r=await fetch(`${url}?${q}`,{credentials:'omit',cache:'no-store'});t=await r.text();}
+  catch(e){if(retry){await new Promise(z=>setTimeout(z,1500));return call(action,params,false);}throw new Error('Brak połączenia z serwerem ('+(e.message||e)+')');}
+  if(!t.trim().startsWith('{')){
+    if(retry){await new Promise(z=>setTimeout(z,1500));return call(action,params,false);}
+    const title=((t.match(/<title[^>]*>([^<]*)<\/title>/i)||[])[1]||'').trim();
+    throw new Error(`Serwer zwrócił stronę zamiast danych (HTTP ${r.status}${title?': „'+title+'”':''}). Sprawdź URL w ⚙ lub spróbuj ↻ za chwilę.`);
+  }
+  const d=JSON.parse(t);
+  if(d.error)throw new Error(d.error==='unauthorized'?'Zły klucz w ⚙':d.error);
   return d;
 }
 function save(){try{localStorage.setItem(LS_DATA,JSON.stringify({resv:S.resv,items:S.items,om:S.om,ts:Date.now()}));}catch(e){}}
@@ -157,6 +167,7 @@ function status(it){
 function saveCfg(){
   const u=document.getElementById('cu').value.trim(),k=document.getElementById('ck').value.trim();
   if(!u||!k)return note('Podaj URL i klucz.');
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(u))return note('URL musi wyglądać tak: https://script.google.com/macros/s/…/exec (bez spacji, bez /dev, bez ?…)');
   localStorage.setItem('om_url',u);localStorage.setItem('om_key',k);boot();
 }
 function resetCfg(){if(confirm('Zmienić URL / klucz?')){localStorage.removeItem('om_url');localStorage.removeItem('om_key');render();}}
