@@ -26,7 +26,11 @@
   .search{width:100%;margin-top:8px;border:0;border-radius:10px;padding:10px 12px;font-size:15px}
   main{padding:10px 10px calc(30px + env(safe-area-inset-bottom))}
   .info{font-size:13px;color:#475569;margin:2px 4px 10px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
-  .card{background:#fff;border-radius:12px;padding:12px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+  .card{background:#fff;border-radius:12px;padding:12px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,.06);border-left:6px solid transparent}
+  .card.st-paid{background:#dcfce7;border-left-color:#16a34a}
+  .card.st-sent{background:#fefce8;border-left-color:#eab308}
+  .card.st-todo{border-left-color:#818cf8}
+  .card.st-failed{background:#fef2f2;border-left-color:#dc2626}
   .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
   .apt{font-weight:700}
   .sub{font-size:12px;color:#64748b;margin-top:2px}
@@ -334,7 +338,7 @@ function renderOm(){
         body=`<a class="url" href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.link)}</a>
           <div class="acts" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px"><span class="badge" style="background:${bg};color:${fg};align-self:center;margin-right:auto">${l}</span>${acts}</div>`;
       }
-      return`<div class="card"><div class="top"><div><div><span class="apt">${esc(r.apt)}</span> · ${esc(r.gosc||'—')}</div>
+      return`<div class="card st-${st}"><div class="top"><div><div><span class="apt">${esc(r.apt)}</span> · ${esc(r.gosc||'—')}</div>
         <div class="sub">${esc(r.kanal)} · ${esc(r.voucher||r.resId)} · ${fd(r.od)} → ${fd(r.do)} · ${noce} noc${noce===1?'':noce<5?'e':'y'} płatne · ${os} os.</div></div>
         <b style="white-space:nowrap">${kw.toFixed(2).replace('.',',')} zł</b></div>${body}</div>`;
     }).join('');
@@ -384,7 +388,9 @@ function render(){
           <button class="btn pri" ${S.busy?'disabled':''} onclick="submit()">${S.busy?'Generuję…':'Generuj link'}</button>
         </div></div>`;
     }
-    return`<div class="card"><div class="top"><div><div><span class="apt">${esc(r.apt)}</span> · ${esc(r.gosc||'—')}</div>
+    const sts=its.map(it=>status(it)[3]);
+    const cst=!sts.length?'none':sts.includes('failed')?'failed':sts.includes('todo')?'todo':sts.includes('sent')?'sent':'paid';
+    return`<div class="card st-${cst}"><div class="top"><div><div><span class="apt">${esc(r.apt)}</span> · ${esc(r.gosc||'—')}</div>
       <div class="sub">${esc(r.kanal)} · ${esc(r.voucher||r.resId)} · ${fd(r.od)} → ${fd(r.do)}${r.osoby?` · ${r.osoby} os.`:''}</div></div>
       ${f&&f.rez===r.resId&&f.apt===r.apt?'':`<button class="btn" onclick="openForm(${a1},${a2})">+ Dopłata</button>`}</div>${chips}${form}</div>`;
   }).join('');
