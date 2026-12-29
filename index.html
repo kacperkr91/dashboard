@@ -1,6 +1,33 @@
 <!DOCTYPE html>
 <html lang="pl">
 <head>
+<script>
+/* Bramka: odczyty arkuszy idą przez zabezpieczony skrypt OTV (klucz osobisty), a nie przez publiczny link + klucz Google. */
+(function(){
+  const of=window.fetch.bind(window);
+  const cfg=()=>{try{return{u:localStorage.getItem('om_url')||'',k:localStorage.getItem('om_key')||''};}catch(e){return{u:'',k:''};}};
+  window.__gw={ok:0,miss:0,fail:0};
+  window.fetch=async function(input,init){
+    const url=typeof input==='string'?input:(input&&input.url)||'';
+    const m=(init&&init.method)||'GET';
+    if(url.startsWith('https://sheets.googleapis.com/v4/spreadsheets/')&&m.toUpperCase()==='GET'){
+      const g=cfg();
+      if(/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(g.u)&&g.k){
+        const U=new URL(url);U.searchParams.delete('key');
+        try{
+          const r=await of(g.u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'sheets',k:g.k,path:U.pathname,qs:U.search.slice(1)}),credentials:'omit',cache:'no-store'});
+          const d=await r.json();
+          if(d&&d.status){window.__gw.ok++;return new Response(d.body,{status:d.status,headers:{'Content-Type':'application/json'}});}
+          if(d&&d.error==='sheet not allowed')window.__gw.miss++;else window.__gw.fail++;
+          console.warn('[bramka]',d&&d.error);
+        }catch(e){window.__gw.fail++;console.warn('[bramka]',e.message);}
+      }
+    }
+    return of(input,init);
+  };
+})();
+</script>
+
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
   <title>Old Town Vistula Premium Apartments</title>
