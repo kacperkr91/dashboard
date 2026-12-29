@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>OTV Dopłaty</title>
+<title>OTV Dopłaty i opłata turystyczna</title>
 <link rel="manifest" href="doplaty.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-dp-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon-dp.png">
@@ -19,6 +19,7 @@
   .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
   .seg{display:flex;flex-wrap:wrap;background:rgba(255,255,255,.18);border-radius:10px;padding:3px}
   .seg button{border:0;background:transparent;color:#fff;padding:7px 9px;border-radius:8px;font-size:14px}
+  .seg.big button{font-size:15px;font-weight:600;padding:8px 12px}
   .seg button.on{background:#fff;color:#0f766e;font-weight:700}
   .hb{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:10px;padding:7px 11px;font-size:15px}
   input[type=date].hd{border:0;border-radius:10px;padding:6px 8px;font-size:14px;background:#fff;color:#0f172a}
@@ -66,7 +67,7 @@ const arg=v=>esc(JSON.stringify(String(v??'')));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l');
 const cfg=()=>({url:localStorage.getItem('om_url')||'',key:localStorage.getItem('om_key')||''});
 
-const S={delKey:'',om:[],lf:'wait',man:{klient:'',opis:'',kwota:''},mode:'in',day:dk(new Date()),q:'',form:null,busy:false,resv:[],items:[],loading:false,checking:false,error:'',ts:0};
+const S={app:localStorage.getItem('dp_app_mode')||'dp',omDays:42,omF:'todo',omQ:'',omOs:{},omBusy:'',delKey:'',om:[],lf:'wait',man:{klient:'',opis:'',kwota:''},mode:'in',day:dk(new Date()),q:'',form:null,busy:false,resv:[],items:[],loading:false,checking:false,error:'',ts:0};
 try{const c=JSON.parse(localStorage.getItem(LS_DATA)||'null');if(c){S.resv=c.resv||[];S.items=c.items||[];S.om=c.om||[];S.ts=c.ts||0;}}catch(e){}
 
 async function call(action,params={},retry=true){
@@ -272,6 +273,77 @@ function renderLinks(){
     <div class="info"><span>${list.length} link(ów)</span><span>Suma: <b>${sum(list)} zł</b> · opłacone łącznie: <b style="color:#166534">${sum(groups.paid)} zł</b></span></div>
     ${list.length?`<div class="card">${items}</div>`:'<div class="empty">Brak linków w tym widoku.</div>'}`;
 }
+function setApp(a){S.app=a;S.form=null;S.delKey='';try{localStorage.setItem('dp_app_mode',a);}catch(e){}render();}
+const OM_RATE=5,OM_START='2027-01-01';
+function omNights(od,dd){const st=od<OM_START?OM_START:od;return Math.max(0,Math.round((new Date(dd+'T00:00:00')-new Date(st+'T00:00:00'))/864e5));}
+function omItem(r){return S.om.find(i=>i.rez===r.resId&&i.apt===r.apt);}
+function omSetF(v){S.omF=v;render();}
+function omSetDays(v){S.omDays=+v||42;render();}
+let oqt=null;
+function omSetQ(v){S.omQ=v;clearTimeout(oqt);oqt=setTimeout(()=>{render();const el=document.getElementById('oq');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},200);}
+function omSetOs(rez,apt,v){S.omOs[rez+'|'+apt]=Math.max(0,parseInt(v,10)||0);render();}
+async function omGen(rez,apt,force){
+  const r=findRow(rez,apt);if(!r)return;
+  const k=rez+'|'+apt;
+  const os=S.omOs[k]!==undefined?S.omOs[k]:(r.osoby||0);
+  if(!(os>0))return note('Podaj liczbę osób.');
+  S.omBusy=k;render();
+  try{
+    const d=await call('generate',{rez:r.resId,ref:r.voucher||r.resId,apt:r.apt,gosc:r.gosc||'',kanal:r.kanal||'',od:r.od,do:r.do,osoby:String(os),force:force?'1':'0'});
+    const it={...d.item,gosc:r.gosc||''};
+    S.om=S.om.filter(i=>!(i.rez===it.rez&&i.apt===it.apt)).concat([it]);save();
+  }catch(e){note('Nie udało się wygenerować linku: '+e.message);}
+  S.omBusy='';render();
+}
+function renderOm(){
+  const today=dk(new Date());
+  const end=dk(new Date(Date.now()+S.omDays*864e5));
+  const q=norm(S.omQ.trim());
+  let list=rows().filter(r=>r.do>today&&r.do>OM_START);
+  if(q)list=list.filter(r=>norm(`${r.gosc} ${r.resId} ${r.voucher} ${r.apt}`).includes(q)||(q.replace(/\s/g,'').length>=4&&`${r.resId}|${r.voucher}`.toLowerCase().includes(q.replace(/\s/g,''))));
+  else list=list.filter(r=>r.od<=end);
+  const prep=list.map(r=>{
+    const it=omItem(r);const has=it&&it.link;
+    const st=has?status(it)[3]:'none';
+    const k=r.resId+'|'+r.apt;
+    const os=has?(+it.osoby||r.osoby):(S.omOs[k]!==undefined?S.omOs[k]:(r.osoby||0));
+    const noce=omNights(r.od,r.do);
+    const kw=has&&st!=='failed'?(+it.kwota||0):os*noce*OM_RATE;
+    return{r,it,st,os,noce,kw,k};
+  });
+  const cnt={todo:0,sent:0,paid:0,all:prep.length};
+  prep.forEach(p=>{if(p.st==='none'||p.st==='todo'||p.st==='failed')cnt.todo++;else if(p.st==='sent')cnt.sent++;else if(p.st==='paid')cnt.paid++;});
+  const vis=prep.filter(p=>S.omF==='all'||(S.omF==='todo'&&['none','todo','failed'].includes(p.st))||p.st===S.omF)
+    .sort((a,b)=>a.r.od.localeCompare(b.r.od)||a.r.apt.localeCompare(b.r.apt,'pl',{numeric:true}));
+  const paidSum=prep.filter(p=>p.st==='paid').reduce((a,p)=>a+p.kw,0);
+  const fb=(k,l)=>`<button class="btn" style="${S.omF===k?'background:#0f766e;color:#fff;border-color:#0f766e':''}" onclick="omSetF('${k}')">${l} <b>${cnt[k]}</b></button>`;
+  const byDay={};vis.forEach(p=>{(byDay[p.r.od]=byDay[p.r.od]||[]).push(p);});
+  const dn=k=>['nd','pn','wt','śr','cz','pt','sb'][new Date(k+'T00:00:00').getDay()];
+  const days=Object.keys(byDay).sort().map(day=>{
+    const cards=byDay[day].map(p=>{
+      const{r,it,st,os,noce,kw,k}=p;const a1=arg(r.resId),a2=arg(r.apt),key='o:'+k;const ak=arg(key);
+      const busy=S.omBusy===k;
+      let body='';
+      if(busy)body='<div class="sub" style="margin-top:8px">Generuję link…</div>';
+      else if(st==='none')body=`<div class="row" style="justify-content:space-between;margin-top:8px"><label class="sub" style="margin:0">Osoby płacące <input type="number" inputmode="numeric" min="0" value="${os}" onchange="omSetOs(${a1},${a2},this.value)" style="width:56px;padding:6px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px"></label><button class="btn pri" onclick="omGen(${a1},${a2},false)">Generuj link</button></div>`;
+      else if(st==='failed')body=`<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn pri" onclick="omGen(${a1},${a2},true)">Generuj ponownie</button></div>`;
+      else{
+        const[l,bg,fg]=status(it);
+        const acts=st==='paid'?`<span class="sub" style="color:#166534;margin:0">zapłacono ${fd(it.paidAt)} ${String(it.paidAt).slice(11,16)}</span>`
+          :`${navigator.share?`<button class="btn pri" onclick="lShare(${ak})">Udostępnij</button>`:''}<button class="btn" onclick="lCopy(${ak},this)">Kopiuj</button>${st==='todo'?`<button class="btn" onclick="lSent(${ak},true)">✓ Wysłano</button>`:`<button class="btn" onclick="lSent(${ak},false)">↺</button>`}${delBtn(key)}`;
+        body=`<a class="url" href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.link)}</a>
+          <div class="acts" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px"><span class="badge" style="background:${bg};color:${fg};align-self:center;margin-right:auto">${l}</span>${acts}</div>`;
+      }
+      return`<div class="card"><div class="top"><div><div><span class="apt">${esc(r.apt)}</span> · ${esc(r.gosc||'—')}</div>
+        <div class="sub">${esc(r.kanal)} · ${esc(r.voucher||r.resId)} · ${fd(r.od)} → ${fd(r.do)} · ${noce} noc${noce===1?'':noce<5?'e':'y'} płatne · ${os} os.</div></div>
+        <b style="white-space:nowrap">${kw.toFixed(2).replace('.',',')} zł</b></div>${body}</div>`;
+    }).join('');
+    return`<div class="info" style="margin-top:12px"><b>${dn(day)} ${fd(day)}</b><span>opłacone ${byDay[day].filter(p=>p.st==='paid').length}/${byDay[day].length}</span></div>${cards}`;
+  }).join('');
+  return`<div class="row" style="margin:2px 0 8px;gap:6px">${fb('todo','Do wysłania')}${fb('sent','Wysłano')}${fb('paid','Opłacone')}${fb('all','Wszystkie')}</div>
+    <div class="info"><span>Stawka ${OM_RATE} zł / os. / noc, noce od 01.01.2027</span><span>Opłacone: <b style="color:#166534">${paidSum.toFixed(2).replace('.',',')} zł</b>${S.error?` · <span class="err">⚠ ${esc(S.error)}</span>`:''}</span></div>
+    ${vis.length?days:`<div class="empty">${S.loading&&!S.resv.length?'Ładowanie…':'Brak rezerwacji w tym widoku.'}</div>`}`;
+}
 function render(){
   const app=document.getElementById('app');
   if(!cfg().url||!cfg().key){
@@ -318,14 +390,16 @@ function render(){
   }).join('');
   const paid=S.items.filter(it=>it.status==='PAID'&&list.some(r=>r.resId===it.rez&&r.apt===it.apt)).reduce((a,it)=>a+(+it.kwota||0),0);
   app.innerHTML=`<header>
-    <h1><span>Dopłaty</span><span class="row"><button class="hb" onclick="boot()" title="Odśwież">${S.loading||S.checking?'…':'↻'}</button><button class="hb" onclick="resetCfg()">⚙</button></span></h1>
+    <h1><div class="seg big"><button class="${S.app==='dp'?'on':''}" onclick="setApp('dp')">Dopłaty</button><button class="${S.app==='om'?'on':''}" onclick="setApp('om')">Opłata turystyczna</button></div><span class="row"><button class="hb" onclick="boot()" title="Odśwież">${S.loading||S.checking?'…':'↻'}</button><button class="hb" onclick="resetCfg()">⚙</button></span></h1>
+    ${S.app==='om'?`<div class="row" style="gap:6px"><span style="font-size:13px">Przyjazdy na</span><select onchange="omSetDays(this.value)" style="border:0;border-radius:10px;padding:6px 8px;font-size:14px">${[14,28,42,60,90].map(d=>`<option value="${d}" ${d===S.omDays?'selected':''}>${d} dni</option>`).join('')}</select></div>
+    <input id="oq" class="search" type="search" placeholder="Szukaj: nazwisko, imię, nr rezerwacji" value="${esc(S.omQ)}" oninput="omSetQ(this.value)">`:`
     <div class="row" style="justify-content:space-between">
       <div class="seg"><button class="${S.mode==='in'?'on':''}" onclick="setMode('in')">Zameldowania</button><button class="${S.mode==='out'?'on':''}" onclick="setMode('out')">Wymeldowania</button><button class="${S.mode==='man'?'on':''}" onclick="setMode('man')">Ręczne</button><button class="${S.mode==='links'?'on':''}" onclick="setMode('links')">Linki</button></div>
       ${S.mode==='man'||S.mode==='links'?'':`<div class="row"><button class="hb" onclick="shift(-1)">‹</button><input class="hd" type="date" value="${S.day}" onchange="setDay(this.value)"><button class="hb" onclick="shift(1)">›</button>${isToday?'':`<button class="hb" onclick="setDay('${dk(new Date())}')">Dziś</button>`}</div>`}
     </div>
-    ${S.mode==='man'||S.mode==='links'?'':`<input id="q" class="search" type="search" placeholder="Szukaj: nazwisko, imię, nr rezerwacji" value="${esc(S.q)}" oninput="setQ(this.value)">`}
+    ${S.mode==='man'||S.mode==='links'?'':`<input id="q" class="search" type="search" placeholder="Szukaj: nazwisko, imię, nr rezerwacji" value="${esc(S.q)}" oninput="setQ(this.value)">`}`}
   </header>
-  <main>${S.mode==='links'?renderLinks():S.mode==='man'?renderManual():`
+  <main>${S.app==='om'?renderOm():S.mode==='links'?renderLinks():S.mode==='man'?renderManual():`
     <div class="info"><span>${q?`Wyniki: ${list.length}`:`${S.mode==='out'?'Wymeldowania':'Zameldowania'} · ${dn} ${fd(S.day)} · ${list.length}`}</span>
       <span>Opłacone: <b style="color:#166534">${paid.toFixed(2).replace('.',',')} zł</b>${S.error?` · <span class="err">⚠ ${esc(S.error)}</span>`:''}</span></div>
     ${list.length?cards:`<div class="empty">${S.loading&&!S.resv.length?'Ładowanie…':'Brak rezerwacji w tym widoku.'}</div>`}`}
