@@ -336,6 +336,7 @@ function renderOm(){
         const acts=st==='paid'?`<span class="sub" style="color:#166534;margin:0">zapłacono ${fd(it.paidAt)} ${String(it.paidAt).slice(11,16)}</span>`
           :`${navigator.share?`<button class="btn pri" onclick="lShare(${ak})">Udostępnij</button>`:''}<button class="btn" onclick="lCopy(${ak},this)">Kopiuj</button>${st==='todo'?`<button class="btn" onclick="lSent(${ak},true)">✓ Wysłano</button>`:`<button class="btn" onclick="lSent(${ak},false)">↺</button>`}${delBtn(key)}`;
         body=`<a class="url" href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.link)}</a>
+          <div class="sub" style="margin-top:4px">${it.addr?`Adres: ${esc(it.addr)}`:`<span style="color:#b45309">Brak adresu – gość poda go przed płatnością</span>`}${it.nrPot?` · ${esc(it.nrPot)}`:''}</div>
           <div class="acts" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px"><span class="badge" style="background:${bg};color:${fg};align-self:center;margin-right:auto">${l}</span>${acts}</div>`;
       }
       return`<div class="card st-${st}"><div class="top"><div><div><span class="apt">${esc(r.apt)}</span> · ${esc(r.gosc||'—')}</div>
