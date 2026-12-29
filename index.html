@@ -16979,8 +16979,7 @@ function omKey_(rez,apt){return`${rez}||${apt}`;}
 async function omCall_(action,params={}){
   const{url,key}=omCfg_();
   if(!url||!key)throw new Error('Brak konfiguracji');
-  const q=new URLSearchParams({action,k:key,...params});
-  const resp=await fetch(`${url}?${q}`);
+  const resp=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,k:key,...params}),credentials:'omit',cache:'no-store'});
   const data=await resp.json();
   if(data.error)throw new Error(data.error==='unauthorized'?'Zły klucz dashboardu':data.error);
   return data;

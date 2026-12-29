@@ -78,9 +78,8 @@ async function call(action,params={},retry=true){
   const{url,key}=cfg();
   if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(url))
     throw new Error('Zły URL w ⚙ – musi wyglądać tak: https://script.google.com/macros/s/…/exec');
-  const q=new URLSearchParams({action,k:key,...params});
   let r,t;
-  try{r=await fetch(`${url}?${q}`,{credentials:'omit',cache:'no-store'});t=await r.text();}
+  try{r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,k:key,...params}),credentials:'omit',cache:'no-store'});t=await r.text();}
   catch(e){if(retry){await new Promise(z=>setTimeout(z,1500));return call(action,params,false);}throw new Error('Brak połączenia z serwerem ('+(e.message||e)+')');}
   if(!t.trim().startsWith('{')){
     if(retry){await new Promise(z=>setTimeout(z,1500));return call(action,params,false);}
@@ -91,7 +90,7 @@ async function call(action,params={},retry=true){
   if(d.error)throw new Error(d.error==='unauthorized'?'Zły klucz w ⚙':d.error);
   return d;
 }
-function save(){try{localStorage.setItem(LS_DATA,JSON.stringify({resv:S.resv,items:S.items,om:S.om,ts:Date.now()}));}catch(e){}}
+function save(){try{localStorage.setItem(LS_DATA,JSON.stringify({resv:S.resv,items:S.items,om:S.om.map(({addr,...x})=>x),ts:Date.now()}));}catch(e){}}
 async function boot(){
   S.loading=true;S.error='';render();
   try{
