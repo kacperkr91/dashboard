@@ -71,7 +71,7 @@ const arg=v=>esc(JSON.stringify(String(v??'')));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l');
 const cfg=()=>({url:localStorage.getItem('om_url')||'',key:localStorage.getItem('om_key')||''});
 
-const S={app:localStorage.getItem('dp_app_mode')||'dp',omDays:42,omF:'todo',omQ:'',omOs:{},omBusy:'',delKey:'',om:[],lf:'wait',man:{klient:'',opis:'',kwota:''},mode:'in',day:dk(new Date()),q:'',form:null,busy:false,resv:[],items:[],loading:false,checking:false,error:'',ts:0};
+const S={app:localStorage.getItem('dp_app_mode')||'dp',omDays:42,omF:'todo',omLang:(()=>{try{return localStorage.getItem('om_lang')||'en'}catch(e){return'en'}})(),omQ:'',omOs:{},omBusy:'',delKey:'',om:[],lf:'wait',man:{klient:'',opis:'',kwota:''},mode:'in',day:dk(new Date()),q:'',form:null,busy:false,resv:[],items:[],loading:false,checking:false,error:'',ts:0};
 try{const c=JSON.parse(localStorage.getItem(LS_DATA)||'null');if(c){S.resv=c.resv||[];S.items=c.items||[];S.om=c.om||[];S.ts=c.ts||0;}}catch(e){}
 
 async function call(action,params={},retry=true){
@@ -288,6 +288,43 @@ function omSetDays(v){S.omDays=+v||42;render();}
 let oqt=null;
 function omSetQ(v){S.omQ=v;clearTimeout(oqt);oqt=setTimeout(()=>{render();const el=document.getElementById('oq');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},200);}
 function omSetOs(rez,apt,v){S.omOs[rez+'|'+apt]=Math.max(0,parseInt(v,10)||0);render();}
+function omSetLang(v){S.omLang=v;try{localStorage.setItem('om_lang',v);}catch(e){}render();}
+const OM_TXT={
+ en:{subj:'Kraków city tax',hi:n=>`Hi ${n},`,hiN:'Hello,',stay:'We hope you are enjoying your stay!',
+  law:'From 1 January 2027 the City of Kraków charges a new city tax of 5 PLN per person per night. We are required by law to collect it from guests and pay it to the city. It is not included in your booking price.',
+  part:'It applies only to nights from 1 January 2027.',
+  sum:(n,o,k)=>`For your stay: ${o} ${o===1?'guest':'guests'} × ${n} ${n===1?'night':'nights'} × 5 PLN = ${k} PLN.`,
+  data:w=>`The law also requires us to register the full name and home address of every guest. Please enter them and pay by card ${w?'before check-out':'before check-in'}:`,
+  bye:'Thank you!\nOld Town Vistula'},
+ pl:{subj:'Opłata miejscowa',hi:n=>'Dzień dobry,',hiN:'Dzień dobry,',stay:'Mamy nadzieję, że pobyt przebiega przyjemnie!',
+  law:'Od 1 stycznia 2027 r. Miasto Kraków pobiera nową opłatę miejscową: 5 zł za osobę za każdą noc. Z mocy prawa musimy pobrać ją od gości i przekazać do miasta. Nie jest wliczona w cenę rezerwacji.',
+  part:'Dotyczy wyłącznie nocy od 1 stycznia 2027 r.',
+  sum:(n,o,k)=>`Za Państwa pobyt: ${o} os. × ${n} ${n===1?'noc':n<5?'noce':'nocy'} × 5 zł = ${k} zł.`,
+  data:w=>`Przepisy wymagają też, abyśmy zarejestrowali imię, nazwisko i adres zamieszkania każdego gościa. Prosimy wpisać te dane i zapłacić kartą ${w?'przed wymeldowaniem':'przed przyjazdem'}:`,
+  bye:'Dziękujemy!\nOld Town Vistula'},
+ de:{subj:'Kurtaxe Krakau',hi:n=>`Hallo ${n},`,hiN:'Hallo,',stay:'Wir hoffen, Sie genießen Ihren Aufenthalt!',
+  law:'Ab dem 1. Januar 2027 erhebt die Stadt Krakau eine neue Kurtaxe von 5 PLN pro Person und Nacht. Wir sind gesetzlich verpflichtet, sie von den Gästen zu erheben und an die Stadt abzuführen. Sie ist nicht im Buchungspreis enthalten.',
+  part:'Sie gilt nur für Nächte ab dem 1. Januar 2027.',
+  sum:(n,o,k)=>`Für Ihren Aufenthalt: ${o} ${o===1?'Person':'Personen'} × ${n} ${n===1?'Nacht':'Nächte'} × 5 PLN = ${k} PLN.`,
+  data:w=>`Das Gesetz verpflichtet uns außerdem, den vollständigen Namen und die Wohnadresse jedes Gastes zu registrieren. Bitte geben Sie diese ${w?'vor dem Check-out':'vor dem Check-in'} ein und zahlen Sie per Karte:`,
+  bye:'Danke!\nOld Town Vistula'}};
+function omMsg(rez,apt){
+  const r=findRow(rez,apt),it=S.om.find(i=>i.rez===rez&&i.apt===apt);if(!r||!it||!it.link)return null;
+  const T=OM_TXT[S.omLang]||OM_TXT.en,today=dk(new Date());
+  const during=r.od<=today&&today<r.do;
+  const n=omNights(r.od,r.do),o=+it.osoby||+r.osoby||1,k=(+it.kwota||n*o*OM_RATE).toFixed(2).replace(/\.00$/,'');
+  const first=String(r.gosc||'').trim().split(/\s+/)[0]||'';
+  const lines=[first?T.hi(first):T.hiN,''];
+  if(during)lines.push(T.stay,'');
+  lines.push(T.law+(r.od<OM_START?' '+T.part:''),'',T.sum(n,o,k),'',T.data(during),it.link,'',T.bye);
+  return{subj:`${T.subj} – ${r.voucher||r.resId}`,text:lines.join('\n'),during};
+}
+function omMsgSend(rez,apt,btn){
+  const m=omMsg(rez,apt);if(!m)return;
+  const done=()=>{const t=btn.textContent;btn.textContent='Skopiowano';setTimeout(()=>btn.textContent=t,1200);};
+  const copy=()=>{if(navigator.clipboard)navigator.clipboard.writeText(m.text).then(done).catch(()=>prompt('Skopiuj:',m.text));else prompt('Skopiuj:',m.text);};
+  if(navigator.share&&/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent))navigator.share({title:m.subj,text:m.text}).catch(()=>{});else copy();
+}
 async function omGen(rez,apt,force,ota){
   const r=findRow(rez,apt);if(!r)return;
   const k=rez+'|'+apt;
@@ -336,18 +373,19 @@ function renderOm(){
       else{
         const[l,bg,fg]=status(it);
         const acts=it.status==='PAID'?`<span class="sub" style="color:#166534;margin:0">zapłacono ${fd(it.paidAt)} ${String(it.paidAt).slice(11,16)}</span>`
-          :`${navigator.share?`<button class="btn pri" onclick="lShare(${ak})">Udostępnij</button>`:''}<button class="btn" onclick="lCopy(${ak},this)">Kopiuj</button>${st==='todo'?`<button class="btn" onclick="lSent(${ak},true)">✓ Wysłano</button>`:`<button class="btn" onclick="lSent(${ak},false)">↺</button>`}${delBtn(key)}`;
+          :`<button class="btn pri" onclick="omMsgSend(${a1},${a2},this)">Wiadomość</button><button class="btn" onclick="lCopy(${ak},this)">Kopiuj link</button>${st==='todo'?`<button class="btn" onclick="lSent(${ak},true)">✓ Wysłano</button>`:`<button class="btn" onclick="lSent(${ak},false)">↺</button>`}${delBtn(key)}`;
         body=`<a class="url" href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.link)}</a>
           <div class="sub" style="margin-top:4px">${(+it.gcnt||0)>=Math.max(1,+it.osoby||1)?`Dane gości: ${+it.gcnt}/${+it.osoby||1} · ${esc(it.addr||'')}`:`<span style="color:#b45309">Dane gości: ${+it.gcnt||0}/${+it.osoby||1} – gość uzupełni je przez link</span>`}${it.nrPot?` · ${esc(it.nrPot)}`:''}</div>
           <div class="acts" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px"><span class="badge" style="background:${bg};color:${fg};align-self:center;margin-right:auto">${l}</span>${acts}</div>`;
       }
       return`<div class="card st-${st}"><div class="top"><div><div><span class="apt">${esc(r.apt)}</span> · ${esc(r.gosc||'—')}</div>
-        <div class="sub">${esc(r.kanal)} · ${esc(r.voucher||r.resId)} · ${fd(r.od)} → ${fd(r.do)} · ${noce} noc${noce===1?'':noce<5?'e':'y'} płatne · ${os} os.</div></div>
+        <div class="sub">${r.od<=today&&today<r.do?'<b style="color:#0f766e">w trakcie pobytu</b> · ':''}${esc(r.kanal)} · ${esc(r.voucher||r.resId)} · ${fd(r.od)} → ${fd(r.do)} · ${noce} noc${noce===1?'':noce<5?'e':'y'} płatne · ${os} os.</div></div>
         <b style="white-space:nowrap">${kw.toFixed(2).replace('.',',')} zł</b></div>${body}</div>`;
     }).join('');
     return`<div class="info" style="margin-top:12px"><b>${dn(day)} ${fd(day)}</b><span>opłacone ${byDay[day].filter(p=>p.st==='paid').length}/${byDay[day].length}</span></div>${cards}`;
   }).join('');
   return`<div class="row" style="margin:2px 0 8px;gap:6px">${fb('todo','Do wysłania')}${fb('sent','Wysłano')}${fb('paid','Opłacone')}${fb('all','Wszystkie')}</div>
+    <div class="row" style="margin:0 0 8px;gap:6px;align-items:center"><span class="sub" style="margin:0">Język wiadomości:</span>${['en','pl','de'].map(l=>`<button class="btn" style="${S.omLang===l?'background:#0f766e;color:#fff;border-color:#0f766e':''}" onclick="omSetLang('${l}')">${l.toUpperCase()}</button>`).join('')}</div>
     <div class="info"><span>Stawka ${OM_RATE} zł / os. / noc, noce od 01.01.2027</span><span>Opłacone: <b style="color:#166534">${paidSum.toFixed(2).replace('.',',')} zł</b>${S.error?` · <span class="err">⚠ ${esc(S.error)}</span>`:''}</span></div>
     ${vis.length?days:`<div class="empty">${S.loading&&!S.resv.length?'Ładowanie…':'Brak rezerwacji w tym widoku.'}</div>`}`;
 }
