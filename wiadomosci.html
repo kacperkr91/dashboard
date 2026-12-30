@@ -122,7 +122,7 @@ function vDzis(){
     if(d!==day){day=d;const n=['nd','pn','wt','śr','cz','pt','sb'][new Date(d+'T12:00').getDay()];h+=`<div class="day"><span>${d===dz0?'Dziś, ':''}${n} ${dz(d)}</span><span class="sub">${l.filter(x=>x.od.slice(0,10)===d).length} przyjazdów</span></div>`;}
     const w=r.w.map(w=>{const k=K(w.k),z=A(w.k,r.comId,r.obkId);
       const kiedy=w.st==='PLAN'?dt(w.start):w.czas?dt(w.czas):'';
-      return`<div class="msg"><div class="row sp"><span>${esc(k.nazwa)}</span><span class="row">${badge(w.st)}<span class="sub">${kiedy}</span></span></div>
+      return`<div class="msg"><div class="row sp"><span>${esc(k.nazwa)}</span><span class="row">${w.st==='WYSŁANO'&&jestTest(w)?'<span class="badge" style="background:#fef3c7;color:#92400e">Test, tylko do Ciebie</span>':badge(w.st)}<span class="sub">${kiedy}</span></span></div>
         ${w.info&&w.st!=='WYSŁANO'?`<div class="sub">${esc(w.info)}</div>`:''}
         <div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn s" onclick="podglad(${z})">Podgląd</button>
         ${w.st==='WYSŁANO'?`<button class="btn s" onclick="pytaj(${z},true)">Wyślij ponownie</button>`:`<button class="btn s" onclick="pytaj(${z},false)">Wyślij teraz</button>`}
@@ -217,9 +217,10 @@ async function importuj(f){const o=document.getElementById('iw');if(!f)return;
   }catch(e){o.textContent='Nie udało się: '+e.message;}}
 
 /* ── Historia ── */
+const jestTest=x=>/^test/.test(x.info||'');
 function vHist(){const q=norm(S.hq.trim()),l=S.d.log.filter(x=>!q||norm(`${x.gosc} ${x.nr} ${x.apt} ${x.kampania} ${x.email}`).includes(q));
   return`<input id="hq" class="in" style="margin:0 0 10px" type="search" placeholder="Szukaj w ostatnich 300 wpisach" value="${esc(S.hq)}" oninput="szukaj('hq',this.value)">
-  ${l.length?`<div class="card" style="padding:0 12px">${l.map((x,i)=>`<div style="padding:9px 0;${i?'border-top:1px solid #e2e8f0':''}"><div class="row sp"><span><b>${esc(x.apt)}</b> · ${esc(x.gosc)}</span><span class="row">${badge(x.status)}<span class="sub">${dt(x.czas)}</span></span></div><div class="sub" style="word-break:break-word">${esc(x.kampania)} · ${esc(x.lang.toUpperCase())} · ${esc(x.nr)} · ${esc(x.email)}${x.info?' · '+esc(x.info):''}</div></div>`).join('')}</div>`:'<div class="empty">Jeszcze nic nie wysłano.</div>'}`;}
+  ${l.length?`<div class="card" style="padding:0 12px">${l.map((x,i)=>`<div style="padding:9px 0;${i?'border-top:1px solid #e2e8f0':''}"><div class="row sp"><span><b>${esc(x.apt)}</b> · ${esc(x.gosc)}</span><span class="row">${jestTest(x)&&x.status==='WYSŁANO'?'<span class="badge" style="background:#fef3c7;color:#92400e">Test, tylko do Ciebie</span>':badge(x.status)}<span class="sub">${dt(x.czas)}</span></span></div><div class="sub" style="word-break:break-word">${esc(x.kampania)} · ${esc(x.lang.toUpperCase())} · ${esc(x.nr)} · ${jestTest(x)?'gość nic nie dostał':'do gościa: '+esc(x.email)}${x.info&&!jestTest(x)?' · '+esc(x.info):''}</div></div>`).join('')}</div>`:'<div class="empty">Jeszcze nic nie wysłano.</div>'}`;}
 
 /* ── Ustawienia ── */
 function vUst(){const u=S.d.ust;
