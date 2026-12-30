@@ -307,9 +307,21 @@ const OM_TXT={
   part:'Sie gilt nur für Nächte ab dem 1. Januar 2027.',
   sum:(n,o,k)=>`Für Ihren Aufenthalt: ${o} ${o===1?'Person':'Personen'} × ${n} ${n===1?'Nacht':'Nächte'} × 5 PLN = ${k} PLN.`,
   data:w=>`Das Gesetz verpflichtet uns außerdem, den vollständigen Namen und die Wohnadresse jedes Gastes zu registrieren. Bitte geben Sie diese ${w?'vor dem Check-out':'vor dem Check-in'} ein und zahlen Sie per Karte:`,
-  bye:'Danke!\nOld Town Vistula'}};
+  bye:'Danke!\nOld Town Vistula'},
+ ua:{subj:'Туристичний збір у Кракові',hi:n=>'Добрий день,',hiN:'Добрий день,',stay:'Сподіваємося, вам подобається перебування!',
+  law:'З 1 січня 2027 року місто Краків стягує новий місцевий збір: 5 злотих з особи за кожну ніч. За законом ми зобов’язані стягнути його з гостей і перерахувати місту. Він не входить у вартість бронювання.',
+  part:'Збір стосується лише ночей з 1 січня 2027 року.',
+  sum:(n,o,k)=>`За ваше перебування: ${o} ос. × ${n} ${n===1?'ніч':n<5?'ночі':'ночей'} × 5 зл = ${k} зл.`,
+  data:w=>`Закон також зобов’язує нас зареєструвати ім’я, прізвище та адресу проживання кожного гостя. Будь ласка, введіть ці дані та оплатіть карткою ${w?'до виїзду':'до заїзду'}:`,
+  bye:'Дякуємо!\nOld Town Vistula'},
+ ar:{subj:'رسوم السياحة في كراكوف',hi:n=>`مرحباً ${n}،`,hiN:'مرحباً،',stay:'نأمل أن تستمتعوا بإقامتكم!',
+  law:'اعتباراً من 1 يناير 2027 تفرض مدينة كراكوف رسماً سياحياً جديداً قدره 5 زلوتي للشخص الواحد عن كل ليلة. نحن ملزمون قانونياً بتحصيله من الضيوف ودفعه إلى المدينة. هذا الرسم غير مشمول في سعر الحجز.',
+  part:'يُطبَّق الرسم فقط على الليالي ابتداءً من 1 يناير 2027.',
+  sum:(n,o,k)=>`عن إقامتكم: عدد الضيوف ${o} × عدد الليالي ${n} × 5 زلوتي = ${k} زلوتي.`,
+  data:w=>`كما يُلزمنا القانون بتسجيل الاسم الكامل وعنوان السكن لكل ضيف. يُرجى إدخال هذه البيانات والدفع بالبطاقة ${w?'قبل المغادرة':'قبل الوصول'}:`,
+  bye:'شكراً لكم!\nOld Town Vistula'}};
 const OM_DE=['DE','AT','CH','LI','LU','DEU','AUT','CHE','LIE','LUX'];
-function omLangFor(r){if(S.omLang!=='auto')return S.omLang;const c=String(r&&r.kraj||'').toUpperCase();return(c==='PL'||c==='POL')?'pl':OM_DE.includes(c)?'de':'en';}
+function omLangFor(r){if(S.omLang!=='auto')return S.omLang;const c=String(r&&r.kraj||'').toUpperCase();return(c==='PL'||c==='POL')?'pl':OM_DE.includes(c)?'de':(c==='UA'||c==='UKR')?'ua':['SA','SAU','AE','ARE'].includes(c)?'ar':'en';}
 function omMsg(rez,apt){
   const r=findRow(rez,apt),it=S.om.find(i=>i.rez===rez&&i.apt===apt);if(!r||!it||!it.link)return null;
   const T=OM_TXT[omLangFor(r)]||OM_TXT.en,today=dk(new Date());
@@ -387,7 +399,7 @@ function renderOm(){
     return`<div class="info" style="margin-top:12px"><b>${dn(day)} ${fd(day)}</b><span>opłacone ${byDay[day].filter(p=>p.st==='paid').length}/${byDay[day].length}</span></div>${cards}`;
   }).join('');
   return`<div class="row" style="margin:2px 0 8px;gap:6px">${fb('todo','Do wysłania')}${fb('sent','Wysłano')}${fb('paid','Opłacone')}${fb('all','Wszystkie')}</div>
-    <div class="row" style="margin:0 0 8px;gap:6px;align-items:center"><span class="sub" style="margin:0">Język wiadomości:</span>${['auto','en','pl','de'].map(l=>`<button class="btn" style="${S.omLang===l?'background:#0f766e;color:#fff;border-color:#0f766e':''}" onclick="omSetLang('${l}')">${l==='auto'?'Auto (kraj)':l.toUpperCase()}</button>`).join('')}</div>
+    <div class="row" style="margin:0 0 8px;gap:6px;align-items:center"><span class="sub" style="margin:0">Język wiadomości:</span>${['auto','en','pl','de','ua','ar'].map(l=>`<button class="btn" style="${S.omLang===l?'background:#0f766e;color:#fff;border-color:#0f766e':''}" onclick="omSetLang('${l}')">${l==='auto'?'Auto (kraj)':l.toUpperCase()}</button>`).join('')}</div>
     <div class="info"><span>Stawka ${OM_RATE} zł / os. / noc, noce od 01.01.2027</span><span>Opłacone: <b style="color:#166534">${paidSum.toFixed(2).replace('.',',')} zł</b>${S.error?` · <span class="err">⚠ ${esc(S.error)}</span>`:''}</span></div>
     ${vis.length?days:`<div class="empty">${S.loading&&!S.resv.length?'Ładowanie…':'Brak rezerwacji w tym widoku.'}</div>`}`;
 }
