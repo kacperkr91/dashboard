@@ -338,7 +338,7 @@ function omMsg(rez,apt){
   const first=String(r.gosc||'').trim().split(/\s+/)[0]||'';
   const lines=[first?T.hi(first):T.hiN,''];
   if(during)lines.push(T.stay,'');
-  lines.push(T.law+(r.od<OM_START?' '+T.part:''),'',T.sum(n,o,k),'',T.data(during),it.link,'',T.bye,omSig(r.apt));
+  lines.push(T.law+(r.od<OM_START?' '+T.part:''),'',T.sum(n,o,k),'',T.data(during),'',it.link,'',T.bye,omSig(r.apt));
   return{subj:`${T.subj} – ${r.voucher||r.resId}`,text:lines.join('\n'),during};
 }
 function omMsgSend(rez,apt,btn){
