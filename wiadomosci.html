@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>OTV Wiadomości</title>
+<link rel="manifest" href="wiadomosci.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-wd-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon-wd.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wiadomości">
+<meta name="theme-color" content="#1e3a5f">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:#f1f5f9;color:#0f172a}
+  button,input,select,textarea{font:inherit;color:inherit}
+  header{position:sticky;top:0;z-index:5;background:#1e3a5f;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}
+  .wrap{max-width:900px;margin:0 auto}
+  .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .sp{justify-content:space-between}
+  h1{font-size:17px;margin:0}
+  .seg{display:flex;background:rgba(255,255,255,.16);border-radius:10px;padding:3px;margin-top:8px}
+  .seg button{flex:1;border:0;background:transparent;color:#fff;padding:8px 6px;border-radius:8px;font-size:14px}
+  .seg button.on{background:#fff;color:#1e3a5f;font-weight:700}
+  .hb{border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:10px;padding:7px 11px}
+  .mode{border-radius:10px;padding:4px 10px;font-size:13px;font-weight:700;border:0}
+  main{padding:10px 10px calc(40px + env(safe-area-inset-bottom))}
+  .card{background:#fff;border-radius:12px;padding:12px;margin-bottom:10px;border:1px solid #e2e8f0}
+  .card.bad{border-color:#dc2626;background:#fef2f2}
+  .sub{font-size:13px;color:#475569}
+  .btn{border:1px solid #cbd5e1;background:#fff;border-radius:9px;padding:8px 12px;font-size:14px;cursor:pointer}
+  .btn.pri{background:#1e3a5f;border-color:#1e3a5f;color:#fff;font-weight:600}
+  .btn.del{color:#b91c1c;border-color:#fecaca}
+  .btn.on{background:#1e3a5f;color:#fff;border-color:#1e3a5f}
+  .btn:disabled{opacity:.5}
+  .btn.s{padding:6px 9px;font-size:13px}
+  .msg{border-top:1px solid #e2e8f0;margin-top:9px;padding-top:9px}
+  .badge{font-size:12px;font-weight:700;padding:3px 8px;border-radius:9px;white-space:nowrap}
+  .in{width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:9px;margin-top:3px;background:#fff;font-size:16px}
+  label{font-size:13px;color:#334155;display:block;margin-bottom:9px}
+  label.ck{display:flex;gap:8px;align-items:center;font-size:15px;color:#0f172a}
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .day{font-weight:700;margin:16px 4px 8px;display:flex;justify-content:space-between}
+  .warn{background:#fef3c7;border:1px solid #fcd34d;color:#78350f;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px}
+  .err{background:#fee2e2;border-color:#fca5a5;color:#7f1d1d}
+  .empty{text-align:center;color:#475569;padding:40px 10px}
+  .grp{font-weight:700;margin:16px 4px 8px}
+  iframe.pv{width:100%;height:55vh;border:1px solid #cbd5e1;border-radius:9px;background:#fff}
+  textarea.html{width:100%;height:55vh;font:12px/1.4 ui-monospace,Menlo,monospace;border:1px solid #cbd5e1;border-radius:9px;padding:8px}
+  .rooms{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 10px}
+  .rooms button{font-size:13px;padding:5px 8px}
+  #modal{position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:10;display:flex;align-items:center;justify-content:center;padding:12px}
+  #modal>div{background:#fff;border-radius:14px;padding:14px;width:100%;max-width:640px;max-height:94vh;overflow:auto}
+  #toast{position:fixed;left:10px;right:10px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:600px;margin:auto;background:#0f172a;color:#fff;padding:12px 14px;border-radius:10px;font-size:14px;z-index:20}
+  :focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="app"></div><div id="m"></div>
+<script>
+'use strict';
+const TYP={BOOK:'Po rezerwacji',ARRIVAL:'Przyjazd',DEPARTURE:'Wyjazd'};
+const LANG={pl:'Polski',en:'English',de:'Deutsch',uk:'Українська'};
+const ST={'WYSŁANO':['Wysłano','#dcfce7','#166534'],'PLAN':['Zaplanowane','#e0e7ff','#3730a3'],'KOLEJKA':['Zaraz wyjdzie','#fef3c7','#92400e'],'WYSYŁAM':['Niepewne','#fee2e2','#991b1b'],
+  'BŁĄD':['Błąd','#fee2e2','#991b1b'],'BRAK E-MAILA':['Brak e-maila','#fee2e2','#991b1b'],'POMINIĘTO':['Pominięto','#e2e8f0','#334155'],'WYŁĄCZONA':['Kampania wyłączona','#e2e8f0','#334155'],
+  'MINĘŁO':['Nie wysłano, termin minął','#e2e8f0','#334155'],'PRZED STARTEM':['Sprzed włączenia','#e2e8f0','#334155'],'STOP':['Wstrzymane','#e2e8f0','#334155']};
+const POLA=['imie','gosc','apartament','przyjazd','wyjazd','noce','osoby','nr','kod'];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const A=(...v)=>esc(v.map(x=>JSON.stringify(x)).join(','));
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l');
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v);}catch(e){return'';}};
+const dt=s=>s?`${s.slice(8,10)}.${s.slice(5,7)} ${s.slice(11,16)}`:'';
+const dz=s=>`${s.slice(8,10)}.${s.slice(5,7)}`;
+const natural=(a,b)=>String(a).localeCompare(String(b),'pl',{numeric:true});
+const S={tab:'dzis',d:null,q:'',hq:'',f:'all',busy:'',err:'',ed:null,mod:null,load:false,ts:0};
+
+async function call(action,p={}){
+  const url=ls('wd_url'),k=ls('wd_key');let t;
+  try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,k,...p}),credentials:'omit',cache:'no-store'});t=await r.text();}
+  catch(e){throw new Error('Brak połączenia z serwerem');}
+  let d;try{d=JSON.parse(t);}catch(e){throw new Error('Serwer zwrócił stronę zamiast danych. Sprawdź URL w Ustawieniach.');}
+  if(d.error)throw new Error(d.error==='unauthorized'?'Zły klucz':d.error);
+  return d;
+}
+async function boot(cicho){
+  if(S.load)return;S.load=true;if(!cicho)render();
+  try{S.d=await call('boot');S.err='';S.ts=Date.now();}catch(e){S.err=e.message;}
+  S.load=false;if(!cicho||!['kamp','ust'].includes(S.tab))render();
+}
+function toast(m){let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.appendChild(t);}t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>{t.hidden=true;},5000);}
+async function act(label,fn,ok){
+  if(S.busy)return;S.busy=label;render();
+  try{await fn();if(ok)toast(ok);S.busy='';await boot();}catch(e){S.busy='';toast('Nie udało się: '+e.message);render();}
+}
+function tab(t){S.tab=t;S.ed=null;render();window.scrollTo(0,0);}
+const K=id=>S.d.kamp.find(k=>k.id===id)||{};
+const Rz=(c,o)=>S.d.rez.find(r=>r.comId===c&&r.obkId===o);
+const aptN=o=>(S.d.apt.find(a=>a.obkId===o)||{}).nazwa||o;
+function termin(k){
+  if(k.typ==='BOOK')return k.dni?`${k.dni} dni po rezerwacji o ${k.godz}`:'od razu po rezerwacji';
+  const n=k.typ==='ARRIVAL'?'przyjazdu':'wyjazdu';
+  return(k.dni===0?`w dniu ${n}`:k.dni<0?`${-k.dni} dni przed dniem ${n}`:`${k.dni} dni po dniu ${n}`)+` o ${k.godz}`+(k.typ==='ARRIVAL'&&!k.dni?', dziś na dziś od razu (w nocy czeka do 7:00)':'');
+}
+const badge=(st)=>{const[l,b,f]=ST[st]||[st,'#e2e8f0','#334155'];return`<span class="badge" style="background:${b};color:${f}">${l}</span>`;};
+
+/* ── Goście ── */
+const ZLE=['BŁĄD','BRAK E-MAILA','WYSYŁAM'];
+function vDzis(){
+  const dz0=S.d.teraz.slice(0,10),q=norm(S.q.trim());
+  let l=S.d.rez.slice();
+  if(q)l=l.filter(r=>norm(`${r.gosc} ${r.nr} ${r.apt}`).includes(q));
+  else if(S.f==='zle')l=l.filter(r=>r.w.some(w=>ZLE.includes(w.st)));
+  else l=l.filter(r=>r.od.slice(0,10)>=dz0);
+  l.sort((a,b)=>a.od.slice(0,10).localeCompare(b.od.slice(0,10))||natural(a.apt,b.apt));
+  const zle=S.d.rez.filter(r=>r.w.some(w=>ZLE.includes(w.st))).length;
+  let day='',h='';
+  l.forEach(r=>{
+    const d=r.od.slice(0,10);
+    if(d!==day){day=d;const n=['nd','pn','wt','śr','cz','pt','sb'][new Date(d+'T12:00').getDay()];h+=`<div class="day"><span>${d===dz0?'Dziś, ':''}${n} ${dz(d)}</span><span class="sub">${l.filter(x=>x.od.slice(0,10)===d).length} przyjazdów</span></div>`;}
+    const w=r.w.map(w=>{const k=K(w.k),z=A(w.k,r.comId,r.obkId);
+      const kiedy=w.st==='PLAN'?dt(w.start):w.czas?dt(w.czas):'';
+      return`<div class="msg"><div class="row sp"><span>${esc(k.nazwa)}</span><span class="row">${badge(w.st)}<span class="sub">${kiedy}</span></span></div>
+        ${w.info&&w.st!=='WYSŁANO'?`<div class="sub">${esc(w.info)}</div>`:''}
+        <div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn s" onclick="podglad(${z})">Podgląd</button>
+        ${w.st==='WYSŁANO'?`<button class="btn s" onclick="pytaj(${z},true)">Wyślij ponownie</button>`:`<button class="btn s" onclick="pytaj(${z},false)">Wyślij teraz</button>`}
+        ${['PLAN','KOLEJKA','BRAK E-MAILA','BŁĄD','WYSYŁAM'].includes(w.st)?`<button class="btn s" onclick="pomin(${z},false)">Pomiń</button>`:w.st==='POMINIĘTO'?`<button class="btn s" onclick="pomin(${z},true)">Cofnij</button>`:''}</div></div>`;}).join('');
+    h+=`<div class="card ${r.w.some(x=>ZLE.includes(x.st))?'bad':''}"><div><b>${esc(r.apt)}</b> · ${esc(r.gosc||'—')}</div>
+      <div class="sub">${esc(r.kanal)} · ${esc(r.nr)} · ${dz(r.od)} → ${dz(r.do)} · ${esc(r.kraj||'?')} → ${esc(r.lang.toUpperCase())}${r.created.slice(0,10)===r.od.slice(0,10)?' · <b>dziś na dziś</b>':''}</div>
+      <div class="sub" style="word-break:break-all">${esc(r.emaile||(r.kanal==='Airbnb'?'Airbnb: wiadomość idzie z szablonu w Airbnb':'brak e-maila'))}${!r.emaile&&r.telefon?' · '+esc(r.telefon):''}</div>
+      ${w||(r.kanal==='Airbnb'?'':'<div class="msg sub">Żadna kampania nie obejmuje tej rezerwacji.</div>')}</div>`;
+  });
+  return`<input id="q" class="in" style="margin:0 0 8px" type="search" placeholder="Szukaj: gość, nr rezerwacji, apartament" value="${esc(S.q)}" oninput="szukaj('q',this.value)">
+    <div class="row"><button class="btn ${S.f==='all'?'on':''}" onclick="S.f='all';render()">Przyjazdy</button><button class="btn ${S.f==='zle'?'on':''}" onclick="S.f='zle';render()">Do sprawdzenia ${zle}</button></div>
+    ${h||`<div class="empty">${S.f==='zle'?'Wszystko w porządku.':'Brak rezerwacji.'}</div>`}`;
+}
+let qt;function szukaj(k,v){S[k]=v;clearTimeout(qt);qt=setTimeout(()=>{render();const e=document.getElementById(k);if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},200);}
+const ramka=(html,extra='')=>`<iframe class="pv" sandbox="${extra}" srcdoc="${esc('<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>body{font:15px Arial,sans-serif;margin:12px}</style></head><body>'+html+'</body></html>')}" title="Treść wiadomości"></iframe>`;
+async function podglad(id,c,o,lang){
+  S.mod={h:'<div class="empty">Ładowanie…</div>'};modal();
+  try{const d=await call('podglad',{id,comId:c,obkId:o,lang});
+    S.mod={h:`<div class="row sp"><b>${esc(d.temat)}</b><button class="btn s" onclick="zamknij()">Zamknij</button></div><div class="sub" style="margin:4px 0 8px;word-break:break-all">Do: ${esc(d.emaile||'brak e-maila')}</div>
+      <div class="row" style="margin-bottom:8px">${Object.keys(LANG).map(l=>`<button class="btn s ${l===d.lang?'on':''}" onclick="podglad(${A(id,c,o,l)})">${LANG[l]}</button>`).join('')}</div>${ramka(d.html)}
+      <div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn" onclick="wyslij(${A(id,c,o,d.lang,true,false)})">Wyślij test do mnie</button></div>`};
+  }catch(e){S.mod={h:`<p>${esc(e.message)}</p><button class="btn" onclick="zamknij()">Zamknij</button>`};}
+  modal();
+}
+function modal(){document.getElementById('m').innerHTML=S.mod?`<div id="modal" role="dialog" aria-modal="true" onclick="if(event.target===this)zamknij()"><div>${S.mod.h}</div></div>`:'';}
+function zamknij(){S.mod=null;modal();}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.mod)zamknij();});
+function pytaj(id,c,o,pon){
+  const r=Rz(c,o),live=S.d.tryb==='LIVE';
+  S.mod={h:`<b>${pon?'Wysłać ponownie':'Wysłać teraz'}: ${esc(K(id).nazwa)}?</b><p>${esc(r.apt)} · ${esc(r.gosc)}<br><span class="sub" style="word-break:break-all">${live?esc(r.emaile||'brak e-maila'):'Tryb '+S.d.tryb+': mail przyjdzie tylko na adres testowy.'}</span></p>
+    <label>Język<select id="wl" class="in">${Object.keys(LANG).map(l=>`<option value="${l}" ${l===r.lang?'selected':''}>${LANG[l]}</option>`).join('')}</select></label>
+    <div class="row" style="justify-content:flex-end"><button class="btn" onclick="zamknij()">Anuluj</button><button class="btn pri" onclick="wyslij(${A(id,c,o)},document.getElementById('wl').value,false,${!!pon})">Wyślij</button></div>`};modal();
+}
+function wyslij(id,c,o,lang,test,pon){zamknij();act('Wysyłam…',()=>call('wyslij',{id,comId:c,obkId:o,lang,test,ponownie:pon}),test||S.d.tryb!=='LIVE'?'Test wysłany na Twój adres':'Wysłano do gościa');}
+function pomin(id,c,o,cofnij){act('Zapisuję…',()=>call('pomin',{id,comId:c,obkId:o,cofnij}));}
+
+/* ── Kampanie ── */
+function vKamp(){
+  if(S.ed)return vEd();
+  const l=S.d.kamp,g={};l.forEach(k=>{(g[k.typ]=g[k.typ]||[]).push(k);});
+  return`<div class="row" style="margin-bottom:8px"><button class="btn pri" onclick="nowa()">+ Nowa</button><button class="btn" onclick="oknoZamien()">Zamień tekst wszędzie</button><button class="btn" onclick="oknoImport()">Import z Previo</button></div>
+    ${['ARRIVAL','BOOK','DEPARTURE'].filter(t=>g[t]).map(t=>{const x=g[t].sort((a,b)=>natural(a.nazwa,b.nazwa)),on=x.filter(k=>k.wl).length,ids=x.map(k=>k.id);
+      return`<div class="grp row sp"><span>${TYP[t]} · włączone ${on} z ${x.length}</span><button class="btn s" onclick="wlacz(${A(ids,on<x.length)})">${on<x.length?'Włącz wszystkie':'Wyłącz wszystkie'}</button></div>
+      <div class="card" style="padding:0 12px">${x.map((k,i)=>`<div class="row sp" style="padding:10px 0;flex-wrap:nowrap;${i?'border-top:1px solid #e2e8f0':''}"><div style="min-width:0"><b>${esc(k.nazwa)}</b><div class="sub">${esc(termin(k))} · ${esc(k.pokoje.length?k.pokoje.slice(0,3).map(aptN).join(', ')+(k.pokoje.length>3?` +${k.pokoje.length-3}`:''):'wszystkie apartamenty')} · ${k.jezyki.map(j=>j.toUpperCase()).join(' ')||'brak treści'}</div></div>
+        <div class="row" style="flex-wrap:nowrap"><button class="btn s" onclick="edytuj(${A(k.id)})">Edytuj</button><button class="btn s ${k.wl?'on':''}" role="switch" aria-checked="${k.wl}" aria-label="${esc(k.nazwa)}" onclick="wlacz(${A([k.id],!k.wl)})">${k.wl?'Włączona':'Wyłączona'}</button></div></div>`).join('')}</div>`;}).join('')||'<div class="empty">Nie ma jeszcze kampanii. Zaimportuj je z Previo albo dodaj nową.</div>'}`;
+}
+function wlacz(ids,on){act('Zapisuję…',()=>call('wlacz',{ids,on}),on?'Włączono. Działa od teraz, nie wstecz.':'Wyłączono');}
+function nowa(){S.ed={k:{id:'',nazwa:'',typ:'ARRIVAL',dni:0,godz:'07:00',pokoje:[],kanTryb:'bez',kanaly:['1262','1410'],spozn:'od_razu'},t:{},lang:'pl',zm:{},zrodlo:false};render();}
+async function edytuj(id){S.busy='Ładowanie…';render();try{const d=await call('tresc',{id});S.ed={k:JSON.parse(JSON.stringify(K(id))),t:d.tresci,lang:d.tresci.pl?'pl':Object.keys(d.tresci)[0]||'pl',zm:{},zrodlo:false};}catch(e){toast(e.message);}S.busy='';render();window.scrollTo(0,0);}
+function vEd(){
+  const e=S.ed,k=e.k,t=e.t[e.lang]||{temat:'',html:''};
+  const kan=k.kanTryb==='all'?'all':k.kanTryb==='bez'?'bezair':(k.kanaly.includes('770')?'book':'air');
+  return`<div class="card"><label>Nazwa<input class="in" value="${esc(k.nazwa)}" oninput="S.ed.k.nazwa=this.value"></label>
+    <div class="g2"><label>Kiedy<select class="in" onchange="S.ed.k.typ=this.value;zbierz();render()">${Object.keys(TYP).map(x=>`<option value="${x}" ${x===k.typ?'selected':''}>${TYP[x]}</option>`).join('')}</select></label>
+      <label>Godzina<input class="in" type="time" value="${esc(k.godz)}" onchange="S.ed.k.godz=this.value" ${k.typ==='BOOK'&&!k.dni?'disabled':''}></label></div>
+    <label>Przesunięcie w dniach (0 = tego dnia${k.typ==='BOOK'?', od razu':', -3 = trzy dni wcześniej'})<input class="in" type="number" min="${k.typ==='BOOK'?0:-60}" max="60" value="${k.dni}" onchange="S.ed.k.dni=+this.value||0;zbierz();render()"></label>
+    ${k.typ==='BOOK'?'':`<label>Gdy rezerwacja wpadnie po terminie<select class="in" onchange="S.ed.k.spozn=this.value"><option value="od_razu">wyślij od razu</option><option value="pomin" ${k.spozn==='pomin'?'selected':''}>nie wysyłaj</option></select></label>`}
+    <label>Kanały<select class="in" onchange="kanal(this.value)">${[['bezair','Wszystkie oprócz Airbnb'],['book','Tylko Booking.com'],['all','Wszystkie']].concat(kan==='air'?[['air','Tylko Airbnb']]:[]).map(([v,n])=>`<option value="${v}" ${v===kan?'selected':''}>${n}</option>`).join('')}</select></label>
+    <div class="sub">Apartamenty (nic nie zaznaczone = wszystkie)</div>
+    <div class="rooms">${S.d.apt.slice().sort((a,b)=>natural(a.nazwa,b.nazwa)).map(a=>`<button class="btn ${k.pokoje.includes(a.obkId)?'on':''}" aria-pressed="${k.pokoje.includes(a.obkId)}" onclick="pokoj(${A(a.obkId)})">${esc(a.nazwa)}</button>`).join('')}</div></div>
+  <div class="card"><div class="row" style="margin-bottom:8px">${Object.keys(LANG).map(l=>`<button class="btn s ${l===e.lang?'on':''}" onclick="zbierz();S.ed.lang='${l}';render()">${LANG[l]}</button>`).join('')}<button class="btn s" style="margin-left:auto" onclick="zbierz();S.ed.zrodlo=!S.ed.zrodlo;render()">${e.zrodlo?'Widok':'HTML'}</button></div>
+    <label>Temat<input id="et" class="in" value="${esc(t.temat)}" oninput="tem(this.value)"></label>
+    ${e.zrodlo?`<textarea id="eh" class="html" aria-label="Kod HTML" oninput="S.ed.zm[S.ed.lang]=1">${esc(t.html)}</textarea>`:ramka(t.html,'allow-same-origin').replace('<iframe','<iframe id="ef" onload="edytor(this)"')}
+    <div class="sub" style="margin-top:6px">Kliknij w treść, żeby ją zmienić. Pola: ${POLA.map(p=>`<code>{{${p}}}</code>`).join(' ')}</div></div>
+  <div class="row"><button class="btn pri" onclick="zapisz()" ${S.busy?'disabled':''}>Zapisz</button><button class="btn" onclick="S.ed=null;render()">Anuluj</button>${k.id?`<button class="btn del" style="margin-left:auto" onclick="oknoUsun()">Usuń</button>`:''}</div>`;
+}
+function edytor(f){const d=f.contentDocument;if(!d)return;d.body.contentEditable='true';d.body.style.outline='none';d.addEventListener('input',()=>{if(S.ed)S.ed.zm[S.ed.lang]=1;});d.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('a'))e.preventDefault();});}
+function tem(v){const e=S.ed;(e.t[e.lang]=e.t[e.lang]||{temat:'',html:''}).temat=v;e.zm[e.lang]=1;}
+function zbierz(){const e=S.ed;if(!e||!e.zm[e.lang])return;const t=e.t[e.lang]=e.t[e.lang]||{temat:'',html:''},h=document.getElementById('eh'),f=document.getElementById('ef');
+  if(h)t.html=h.value;else if(f&&f.contentDocument)t.html=f.contentDocument.body.innerHTML;}
+function pokoj(o){zbierz();const p=S.ed.k.pokoje,i=p.indexOf(o);i<0?p.push(o):p.splice(i,1);render();}
+function kanal(v){const k=S.ed.k;k.kanTryb=v==='all'?'all':v==='bezair'?'bez':'tylko';k.kanaly=v==='book'?['770']:v==='all'?[]:['1262','1410'];}
+function zapisz(){zbierz();const e=S.ed,tr={};Object.keys(e.zm).forEach(l=>{tr[l]=e.t[l];});act('Zapisuję…',async()=>{await call('zapisz',{kampania:e.k,tresci:tr});S.ed=null;},'Zapisano');}
+function oknoUsun(){S.mod={h:`<b>Usunąć „${esc(S.ed.k.nazwa)}”?</b><p class="sub">Znikną też treści we wszystkich językach. Tego nie da się cofnąć.</p><div class="row" style="justify-content:flex-end"><button class="btn" onclick="zamknij()">Anuluj</button><button class="btn del" onclick="usun()">Usuń kampanię</button></div>`};modal();}
+function usun(){const id=S.ed.k.id;zamknij();act('Usuwam…',async()=>{await call('usun',{id});S.ed=null;},'Usunięto');}
+function oknoZamien(){S.mod={h:`<b>Zamień tekst we wszystkich kampaniach</b><p class="sub">Na przykład stary kod do drzwi albo numer telefonu. Najpierw zobaczysz, gdzie występuje.</p>
+  <label>Szukaj<input id="z1" class="in"></label><label>Zamień na<input id="z2" class="in"></label><div id="zw"></div>
+  <div class="row" style="justify-content:flex-end"><button class="btn" onclick="zamknij()">Zamknij</button><button class="btn pri" onclick="zamien(false)">Sprawdź</button></div>`};modal();}
+async function zamien(w){const a=document.getElementById('z1').value,b=document.getElementById('z2').value,o=document.getElementById('zw');
+  const chk=o.dataset.k===JSON.stringify([a,b]);if(w&&!chk){o.textContent='Tekst się zmienił, sprawdź jeszcze raz.';return;}
+  o.textContent='Chwila…';
+  try{const d=await call('zamien',{szukaj:a,na:b,wykonaj:w}),n=d.trafienia.reduce((s,x)=>s+x.ile,0);
+    if(w){zamknij();toast(`Zamieniono w ${n} miejscach`);boot();return;}
+    o.dataset.k=JSON.stringify([a,b]);
+    o.innerHTML=n?`<p><b>${n} wystąpień</b><br><span class="sub">${d.trafienia.map(x=>esc(x.nazwa)+' ('+x.ile+')').join(', ')}</span></p><button class="btn del" style="margin-bottom:10px" onclick="zamien(true)">Zamień wszystkie ${n}</button>`:'<p>Nie znaleziono.</p>';
+  }catch(e){o.textContent=e.message;}}
+function oknoImport(){S.mod={h:`<b>Import z Previo</b><p class="sub">Wybierz plik kampanie-previo.json. Nowe kampanie wejdą wyłączone. Te już zaimportowane dostaną treść z pliku.</p><input type="file" accept=".json,application/json" onchange="importuj(this.files[0])"><div id="iw" style="margin:10px 0"></div><button class="btn" onclick="zamknij()">Zamknij</button>`};modal();}
+async function importuj(f){const o=document.getElementById('iw');if(!f)return;
+  try{const l=JSON.parse(await f.text());if(!Array.isArray(l)||!l.length||!l[0].tresci)throw new Error('To nie jest plik z kampaniami');
+    let n=0;for(let i=0;i<l.length;i+=8){o.textContent=`Importuję ${i} z ${l.length}…`;n+=(await call('importuj',{kampanie:l.slice(i,i+8)})).nowe;}
+    zamknij();toast(`Zaimportowano ${l.length} kampanii (nowe: ${n})`);boot();
+  }catch(e){o.textContent='Nie udało się: '+e.message;}}
+
+/* ── Historia ── */
+function vHist(){const q=norm(S.hq.trim()),l=S.d.log.filter(x=>!q||norm(`${x.gosc} ${x.nr} ${x.apt} ${x.kampania} ${x.email}`).includes(q));
+  return`<input id="hq" class="in" style="margin:0 0 10px" type="search" placeholder="Szukaj w ostatnich 300 wpisach" value="${esc(S.hq)}" oninput="szukaj('hq',this.value)">
+  ${l.length?`<div class="card" style="padding:0 12px">${l.map((x,i)=>`<div style="padding:9px 0;${i?'border-top:1px solid #e2e8f0':''}"><div class="row sp"><span><b>${esc(x.apt)}</b> · ${esc(x.gosc)}</span><span class="row">${badge(x.status)}<span class="sub">${dt(x.czas)}</span></span></div><div class="sub" style="word-break:break-word">${esc(x.kampania)} · ${esc(x.lang.toUpperCase())} · ${esc(x.nr)} · ${esc(x.email)}${x.info?' · '+esc(x.info):''}</div></div>`).join('')}</div>`:'<div class="empty">Jeszcze nic nie wysłano.</div>'}`;}
+
+/* ── Ustawienia ── */
+function vUst(){const u=S.d.ust;
+  return`<div class="card"><b>Tryb</b><div class="row" style="margin:8px 0">${[['STOP','Stop'],['TEST','Test'],['LIVE','Na żywo']].map(([v,n])=>`<button class="btn ${S.d.tryb===v?'on':''}" onclick="oknoTryb('${v}')">${n}</button>`).join('')}</div>
+    <div class="sub">Test: wszystkie wiadomości przychodzą na Twój adres, o tych samych porach co na żywo. Limit Gmaila na dziś: zostało ${S.d.limit}.</div></div>
+  <div class="card"><label>Nadawca (e-mail)<input class="in" id="uN" value="${esc(u.NADAWCA)}"></label>${S.d.nadawcaOk?'':'<div class="warn">Gmail nie ma jeszcze zgody na ten adres. Dodaj go: Gmail → Ustawienia → Konta → Wyślij pocztę jako.</div>'}
+    <label>Nazwa nadawcy<input class="in" id="uZ" value="${esc(u.NAZWA)}"></label>
+    <label>Adres do testów<input class="in" id="uT" type="email" placeholder="puste = konto skryptu" value="${esc(u.TEST_EMAIL)}"></label>
+    <label>Adres do alertów<input class="in" id="uA" type="email" placeholder="puste = konto skryptu" value="${esc(u.ALERT_EMAIL)}"></label>
+    <label>Język wiadomości<select class="in" id="uJ"><option value="kraj">wg kraju gościa</option><option value="previo" ${u.JEZYK==='previo'?'selected':''}>wg języka w Previo</option></select></label>
+    <button class="btn pri" onclick="ustaw()">Zapisz</button></div>
+  <div class="card"><b>Kody do apartamentów</b><p class="sub">Potrzebne tylko tam, gdzie w treści jest pole <code>{{kod}}</code>.</p>
+    <div class="g2">${S.d.apt.slice().sort((a,b)=>natural(a.nazwa,b.nazwa)).map(a=>`<label>${esc(a.nazwa)}<input class="in kod" data-o="${esc(a.obkId)}" value="${esc(a.kod)}" autocomplete="off"></label>`).join('')}</div><button class="btn pri" onclick="ustawKody()">Zapisz kody</button></div>
+  <button class="btn" onclick="act('Pobieram…',()=>call('odswiez'),'Pobrano z Previo')">Pobierz teraz z Previo</button> <button class="btn" onclick="rozlacz()">Zmień URL lub klucz</button>`;}
+function ustaw(){const v=i=>document.getElementById(i).value;const ust={NADAWCA:v('uN'),NAZWA:v('uZ'),TEST_EMAIL:v('uT'),ALERT_EMAIL:v('uA'),JEZYK:v('uJ')};act('Zapisuję…',()=>call('ustaw',{ust}),'Zapisano');}
+function ustawKody(){const apt=[...document.querySelectorAll('.kod')].map(e=>({obkId:e.dataset.o,kod:e.value}));act('Zapisuję…',()=>call('ustaw',{apt}),'Zapisano kody');}
+function oknoTryb(t){if(t===S.d.tryb)return;const on=S.d.kamp.filter(k=>k.wl).length;
+  const o={LIVE:['Włączyć wysyłkę do gości?',`Włączone kampanie: ${on} z ${S.d.kamp.length}. Zaraz po włączeniu wyłącz te same kampanie w mailingu Previo, inaczej goście dostaną wiadomości dwa razy.`],TEST:['Przejść w tryb testowy?','Goście nic nie dostaną. Kopie przyjdą na Twój adres.'],STOP:['Zatrzymać wysyłkę?','Goście przestaną dostawać kody z tej aplikacji.']}[t];
+  S.mod={h:`<b>${o[0]}</b><p>${o[1]}</p><div class="row" style="justify-content:flex-end"><button class="btn" onclick="zamknij()">Anuluj</button><button class="btn pri" onclick="zamknij();act('Zapisuję…',()=>call('tryb',{tryb:'${t}'}))">${{LIVE:'Włącz na żywo',TEST:'Włącz test',STOP:'Zatrzymaj'}[t]}</button></div>`};modal();}
+function rozlacz(){S.d=null;S.cfg=true;render();}
+function polacz(){const u=document.getElementById('cu').value.trim(),k=document.getElementById('ck').value.trim();
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(u))return toast('URL ma wyglądać tak: https://script.google.com/macros/s/…/exec');
+  if(!k)return toast('Podaj klucz');ls('wd_url',u);ls('wd_key',k);S.cfg=false;S.err='';boot();}
+
+function render(){
+  const a=document.getElementById('app');
+  if(S.cfg||!ls('wd_url')||!ls('wd_key')){a.innerHTML=`<main class="wrap" style="max-width:480px;padding-top:30px"><div class="card"><h1 style="margin-bottom:10px">OTV Wiadomości</h1><label>URL aplikacji (…/exec)<input id="cu" class="in" value="${esc(ls('wd_url'))}"></label><label>Klucz<input id="ck" class="in" type="password" autocomplete="off"></label><button class="btn pri" onclick="polacz()">Połącz</button></div></main>`;return;}
+  if(!S.d){a.innerHTML=`<main class="wrap"><div class="empty">${S.err?esc(S.err)+'<br><br><button class="btn" onclick="boot()">Spróbuj ponownie</button> <button class="btn" onclick="rozlacz()">Zmień URL lub klucz</button>':'Ładowanie…'}</div></main>`;return;}
+  const d=S.d,min=d.ok?Math.round((Date.now()-d.ok)/60000):null,m={LIVE:['Na żywo','#dcfce7','#166534'],TEST:['Test','#fef3c7','#92400e'],STOP:['Stop','#fee2e2','#991b1b']}[d.tryb];
+  a.innerHTML=`<header><div class="wrap"><div class="row sp"><h1>OTV Wiadomości</h1><span class="row"><button class="mode" style="background:${m[1]};color:${m[2]}" onclick="tab('ust')">${m[0]}</button><button class="hb" aria-label="Odśwież" onclick="boot()">${S.load?'…':'↻'}</button></span></div>
+    <nav class="seg">${[['dzis','Goście'],['kamp','Kampanie'],['hist','Historia'],['ust','Ustawienia']].map(([k,n])=>`<button class="${S.tab===k?'on':''}" onclick="tab('${k}')">${n}</button>`).join('')}</nav></div></header>
+    <main class="wrap">${S.busy?`<div class="warn">${esc(S.busy)}</div>`:''}${S.err?`<div class="warn err">${esc(S.err)}</div>`:''}
+    ${d.tryb!=='STOP'&&(min===null||min>10)?`<div class="warn err">Od ${min===null?'uruchomienia':min+' min'} brak danych z Previo, wiadomości nie wychodzą. ${esc(d.blad.slice(20))}</div>`:''}
+    ${({dzis:vDzis,kamp:vKamp,hist:vHist,ust:vUst})[S.tab]()}</main>`;
+}
+render();if(ls('wd_url')&&ls('wd_key'))boot();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.d&&Date.now()-S.ts>60000)boot(true);});
+setInterval(()=>{if(document.visibilityState==='visible'&&S.d&&!S.busy&&!S.mod&&!['q','hq'].includes((document.activeElement||{}).id)&&['dzis','hist'].includes(S.tab))boot(true);},60000);
+</script>
+</body>
+</html>
