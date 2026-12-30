@@ -172,10 +172,11 @@ function modal(){document.getElementById('m').innerHTML=S.mod?`<div id="modal" r
 function zamknij(){S.mod=null;modal();}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.mod)zamknij();});
 function pytaj(id,c,o,pon){
-  const r=Rz(c,o),live=S.d.tryb==='LIVE';
+  const r=Rz(c,o),live=S.d.tryb==='LIVE',w=(r.w.find(x=>x.k===id)||{}),plan=!pon&&w.st==='PLAN';
   S.mod={h:`<b>${pon?'Wysłać ponownie':'Wysłać teraz'}: ${esc(K(id).nazwa)}?</b><p>${esc(r.apt)} · ${esc(r.gosc)}<br><span class="sub" style="word-break:break-all">${live?esc(r.emaile||'brak e-maila'):'Tryb '+S.d.tryb+': mail przyjdzie tylko na adres testowy.'}</span></p>
+    ${plan?`<div class="warn">Ta wiadomość wyjdzie sama <b>${dt(w.start)}</b>, nie musisz nic robić. Jeśli wyślesz ją teraz, nie pójdzie już drugi raz.</div>`:''}${pon&&live?'<div class="warn">Gość już dostał tę wiadomość.</div>':''}
     <label>Język<select id="wl" class="in">${Object.keys(LANG).map(l=>`<option value="${l}" ${l===r.lang?'selected':''}>${LANG[l]}</option>`).join('')}</select></label>
-    <div class="row" style="justify-content:flex-end"><button class="btn" onclick="zamknij()">Anuluj</button><button class="btn pri" onclick="wyslij(${A(id,c,o)},document.getElementById('wl').value,false,${!!pon})">Wyślij</button></div>`};modal();
+    <div class="row" style="justify-content:flex-end"><button class="btn" onclick="zamknij()">Anuluj</button><button class="btn pri" onclick="wyslij(${A(id,c,o)},document.getElementById('wl').value,false,${!!pon})">${plan?'Mimo to wyślij teraz':'Tak, wyślij'}</button></div>`};modal();
 }
 function wyslij(id,c,o,lang,test,pon){zamknij();act('Wysyłam…',()=>call('wyslij',{id,comId:c,obkId:o,lang,test,ponownie:pon}),test||S.d.tryb!=='LIVE'?'Test wysłany na Twój adres':'Wysłano do gościa');}
 function pomin(id,c,o,cofnij){act('Zapisuję…',()=>call('pomin',{id,comId:c,obkId:o,cofnij}));}
