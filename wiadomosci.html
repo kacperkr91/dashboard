@@ -75,6 +75,7 @@ const LANG={pl:'Polski',en:'English',de:'Deutsch',uk:'Українська'};
 const ST={'WYSŁANO':['Wysłano','#dcfce7','#166534'],'PLAN':['Zaplanowane','#e0e7ff','#3730a3'],'KOLEJKA':['Zaraz wyjdzie','#fef3c7','#92400e'],'WYSYŁAM':['Niepewne','#fee2e2','#991b1b'],
   'BŁĄD':['Błąd','#fee2e2','#991b1b'],'BRAK E-MAILA':['Brak e-maila','#fee2e2','#991b1b'],'POMINIĘTO':['Pominięto','#e2e8f0','#334155'],'WYŁĄCZONA':['Kampania wyłączona','#e2e8f0','#334155'],
   'MINĘŁO':['Nie wysłano, termin minął','#e2e8f0','#334155'],'PRZED STARTEM':['Sprzed włączenia','#e2e8f0','#334155'],'STOP':['Wstrzymane','#e2e8f0','#334155']};
+const KANAL={'Booking.com':['#dbeafe','#1d4ed8'],'Airbnb':['#ffe4e6','#be123c'],'Profitroom':['#f3e8ff','#7e22ce'],'Własna':['#ccfbf1','#0f766e']};
 const POLA=['imie','gosc','apartament','przyjazd','wyjazd','noce','osoby','nr','kod'];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const A=(...v)=>esc(v.map(x=>JSON.stringify(x)).join(','));
@@ -139,14 +140,15 @@ function vDzis(){
     if(d!==day){day=d;const x=l.filter(x=>x.od.slice(0,10)===d);h+=`<div class="day" style="display:block"><div class="row sp"><span>${d===dz0?'Dziś, ':d===jutro?'Jutro, ':''}${DNI[new Date(d+'T12:00').getDay()]} ${dz(d)}</span><span>${przyj(x.length)}</span></div><div class="sub" style="font-weight:400">${skrot(x)}</div></div>`;}
     const w=r.w.map(w=>{const k=K(w.k),z=A(w.k,r.comId,r.obkId);
       const kiedy=w.st==='PLAN'?dt(w.start):w.czas?dt(w.czas):'';
-      return`<div class="msg"><div class="row sp"><span>${esc(k.nazwa)}</span><span class="row">${w.st==='WYSŁANO'&&jestTest(w)?'<span class="badge" style="background:#fef3c7;color:#92400e">Test, tylko do Ciebie</span>':badge(w.st)}<span class="sub">${kiedy}</span></span></div>
+      return`<div class="msg"><div class="row sp"><div><div>${esc(k.nazwa)}</div>${r.kanal==='Airbnb'?'':`<div class="sub">${esc(r.kraj||'kraj nieznany')} → ${esc(LANG[r.lang]||r.lang)}</div>`}</div><span class="row">${w.st==='WYSŁANO'&&jestTest(w)?'<span class="badge" style="background:#fef3c7;color:#92400e">Test, tylko do Ciebie</span>':badge(w.st)}<span class="sub">${kiedy}</span></span></div>
         ${w.info&&w.st!=='WYSŁANO'?`<div class="sub">${esc(w.info)}</div>`:''}
         <div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn s" onclick="podglad(${z})">Podgląd</button>
         ${w.st==='WYSŁANO'?`<button class="btn s" onclick="pytaj(${z},true)">Wyślij ponownie</button>`:`<button class="btn s" onclick="pytaj(${z},false)">Wyślij teraz</button>`}
         ${['PLAN','KOLEJKA','BRAK E-MAILA','BŁĄD','WYSYŁAM'].includes(w.st)?`<button class="btn s" onclick="pomin(${z},false)">Pomiń</button>`:w.st==='POMINIĘTO'?`<button class="btn s" onclick="pomin(${z},true)">Cofnij</button>`:''}</div></div>`;}).join('');
-    h+=`<div class="card ${r.w.some(x=>ZLE.includes(x.st))?'bad':''}"><div><b>${esc(r.apt)}</b> · ${esc(r.gosc||'—')}</div>
-      <div class="sub">${esc(r.kanal)} · ${esc(r.nr)} · ${dz(r.od)} → ${dz(r.do)} · ${esc(r.kraj||'?')} → ${esc(r.lang.toUpperCase())}${r.created.slice(0,10)===r.od.slice(0,10)?' · <b>dziś na dziś</b>':''}</div>
-      <div class="sub" style="word-break:break-all">${esc(r.emaile||(r.kanal==='Airbnb'?'Airbnb: wiadomość idzie z szablonu w Airbnb':'brak e-maila'))}${!r.emaile&&r.telefon?' · '+esc(r.telefon):''}</div>
+    const air=r.kanal==='Airbnb',kc=KANAL[r.kanal]||KANAL['Własna'];
+    h+=`<div class="card ${r.w.some(x=>ZLE.includes(x.st))?'bad':''}" style="border-left:5px solid ${kc[1]}"><div class="row sp" style="flex-wrap:nowrap;align-items:flex-start"><div><b>${esc(r.apt)}</b> · ${esc(r.gosc||'—')}</div><span class="badge" style="background:${kc[0]};color:${kc[1]}">${esc(r.kanal)}</span></div>
+      <div class="sub">${esc(r.nr)} · ${dz(r.od)} → ${dz(r.do)}${r.created.slice(0,10)===r.od.slice(0,10)?' · <b style="color:#c2410c">dziś na dziś</b>':''}</div>
+      <div class="sub" style="word-break:break-all">${esc(r.emaile||(air?'Kod idzie z szablonu w Airbnb':'brak e-maila'))}</div>
       ${w||(r.kanal==='Airbnb'?'':'<div class="msg sub">Żadna kampania nie obejmuje tej rezerwacji.</div>')}</div>`;
   });
   return`<input id="q" class="in" style="margin:0 0 8px" type="search" placeholder="Szukaj: gość, nr rezerwacji, apartament" value="${esc(S.q)}" oninput="szukaj('q',this.value)">
