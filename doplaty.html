@@ -381,6 +381,7 @@ function renderOm(){
   const vis=prep.filter(p=>S.omF==='all'||(S.omF==='todo'&&['none','todo','failed'].includes(p.st))||p.st===S.omF)
     .sort((a,b)=>a.r.od.localeCompare(b.r.od)||a.r.apt.localeCompare(b.r.apt,'pl',{numeric:true}));
   const paidSum=prep.filter(p=>p.st==='paid').reduce((a,p)=>a+p.kw,0);
+  const potSum=prep.reduce((a,p)=>a+(+p.kw||0),0),leftSum=Math.max(0,potSum-paidSum);const zl=v=>v.toFixed(2).replace('.',',')+' zł';
   const fb=(k,l)=>`<button class="btn" style="${S.omF===k?'background:#0f766e;color:#fff;border-color:#0f766e':''}" onclick="omSetF('${k}')">${l} <b>${cnt[k]}</b></button>`;
   const byDay={};vis.forEach(p=>{(byDay[p.r.od]=byDay[p.r.od]||[]).push(p);});
   const dn=k=>['nd','pn','wt','śr','cz','pt','sb'][new Date(k+'T00:00:00').getDay()];
@@ -408,7 +409,7 @@ function renderOm(){
   }).join('');
   return`<div class="row" style="margin:2px 0 8px;gap:6px">${fb('todo','Do wysłania')}${fb('sent','Wysłano')}${fb('paid','Opłacone')}${fb('all','Wszystkie')}</div>
     <div class="row" style="margin:0 0 8px;gap:6px;align-items:center"><span class="sub" style="margin:0">Język wiadomości:</span>${['auto','en','pl','de','ua','ar'].map(l=>`<button class="btn" style="${S.omLang===l?'background:#0f766e;color:#fff;border-color:#0f766e':''}" onclick="omSetLang('${l}')">${l==='auto'?'Auto (kraj)':l.toUpperCase()}</button>`).join('')}</div>
-    <div class="info"><span>Stawka ${OM_RATE} zł / os. / noc, noce od 01.01.2027</span><span>Opłacone: <b style="color:#166534">${paidSum.toFixed(2).replace('.',',')} zł</b>${S.error?` · <span class="err">⚠ ${esc(S.error)}</span>`:''}</span></div>
+    <div class="info"><span>Stawka ${OM_RATE} zł / os. / noc, noce od 01.01.2027</span><span>Łącznie: <b>${zl(potSum)}</b> · opłacone: <b style="color:#166534">${zl(paidSum)}</b> · zostało: <b style="color:#b45309">${zl(leftSum)}</b>${S.error?` · <span class="err">⚠ ${esc(S.error)}</span>`:''}</span></div>
     ${vis.length?days:`<div class="empty">${S.loading&&!S.resv.length?'Ładowanie…':'Brak rezerwacji w tym widoku.'}</div>`}`;
 }
 function render(){
