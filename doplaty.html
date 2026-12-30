@@ -71,7 +71,7 @@ const arg=v=>esc(JSON.stringify(String(v??'')));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l');
 const cfg=()=>({url:localStorage.getItem('om_url')||'',key:localStorage.getItem('om_key')||''});
 
-const S={app:localStorage.getItem('dp_app_mode')||'dp',omDays:42,omF:'todo',omLang:(()=>{try{return localStorage.getItem('om_lang')||'auto'}catch(e){return'auto'}})(),omQ:'',omOs:{},omBusy:'',delKey:'',om:[],lf:'wait',man:{klient:'',opis:'',kwota:''},mode:'in',day:dk(new Date()),q:'',form:null,busy:false,resv:[],items:[],loading:false,checking:false,error:'',ts:0};
+const S={app:localStorage.getItem('dp_app_mode')||'dp',omDays:42,omF:'todo',omLang:(()=>{try{return localStorage.getItem('om_lang2')||'auto'}catch(e){return'auto'}})(),omQ:'',omOs:{},omBusy:'',delKey:'',om:[],lf:'wait',man:{klient:'',opis:'',kwota:''},mode:'in',day:dk(new Date()),q:'',form:null,busy:false,resv:[],items:[],loading:false,checking:false,error:'',ts:0};
 try{const c=JSON.parse(localStorage.getItem(LS_DATA)||'null');if(c){S.resv=c.resv||[];S.items=c.items||[];S.om=c.om||[];S.ts=c.ts||0;}}catch(e){}
 
 async function call(action,params={},retry=true){
@@ -288,7 +288,7 @@ function omSetDays(v){S.omDays=+v||42;render();}
 let oqt=null;
 function omSetQ(v){S.omQ=v;clearTimeout(oqt);oqt=setTimeout(()=>{render();const el=document.getElementById('oq');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},200);}
 function omSetOs(rez,apt,v){S.omOs[rez+'|'+apt]=Math.max(0,parseInt(v,10)||0);render();}
-function omSetLang(v){S.omLang=v;try{localStorage.setItem('om_lang',v);}catch(e){}render();}
+function omSetLang(v){S.omLang=v;try{localStorage.setItem('om_lang2',v);}catch(e){}render();}
 const OM_TXT={
  en:{subj:'Kraków city tax',hi:n=>`Hi ${n},`,hiN:'Hello,',stay:'We hope you are enjoying your stay!',
   law:'From 1 January 2027 the City of Kraków charges a new city tax of 5 PLN per person per night. We are required by law to collect it from guests and pay it to the city. It is not included in your booking price.',
@@ -308,8 +308,8 @@ const OM_TXT={
   sum:(n,o,k)=>`Für Ihren Aufenthalt: ${o} ${o===1?'Person':'Personen'} × ${n} ${n===1?'Nacht':'Nächte'} × 5 PLN = ${k} PLN.`,
   data:w=>`Das Gesetz verpflichtet uns außerdem, den vollständigen Namen und die Wohnadresse jedes Gastes zu registrieren. Bitte geben Sie diese ${w?'vor dem Check-out':'vor dem Check-in'} ein und zahlen Sie per Karte:`,
   bye:'Danke!\nOld Town Vistula'}};
-const OM_DE=['DE','AT','CH','LI','LU'];
-function omLangFor(r){if(S.omLang!=='auto')return S.omLang;const c=String(r&&r.kraj||'').toUpperCase();return c==='PL'?'pl':OM_DE.includes(c)?'de':'en';}
+const OM_DE=['DE','AT','CH','LI','LU','DEU','AUT','CHE','LIE','LUX'];
+function omLangFor(r){if(S.omLang!=='auto')return S.omLang;const c=String(r&&r.kraj||'').toUpperCase();return(c==='PL'||c==='POL')?'pl':OM_DE.includes(c)?'de':'en';}
 function omMsg(rez,apt){
   const r=findRow(rez,apt),it=S.om.find(i=>i.rez===rez&&i.apt===apt);if(!r||!it||!it.link)return null;
   const T=OM_TXT[omLangFor(r)]||OM_TXT.en,today=dk(new Date());
