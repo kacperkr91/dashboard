@@ -260,7 +260,7 @@ async function lSent(key,on){
   render();
 }
 function renderLinks(){
-  const all=allLinks();
+  const all=allLinks().filter(x=>x.src==='dp');
   const st=x=>status(x)[3];
   const groups={wait:all.filter(x=>['todo','sent'].includes(st(x))),paid:all.filter(x=>st(x)==='paid'),failed:all.filter(x=>st(x)==='failed'),all};
   const list=(groups[S.lf]||all).slice().sort((a,b)=>String(b.paidAt||b.sentAt||b.createdAt).localeCompare(String(a.paidAt||a.sentAt||a.createdAt)));
