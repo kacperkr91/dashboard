@@ -295,33 +295,41 @@ const OM_TXT={
   part:'It applies only to nights from 1 January 2027.',
   sum:(n,o,k)=>`For your stay: ${o} ${o===1?'guest':'guests'} × ${n} ${n===1?'night':'nights'} × 5 PLN = ${k} PLN.`,
   data:w=>`The law also requires us to register the full name and home address of every guest. Please enter them and pay by card ${w?'before check-out':'before check-in'}:`,
-  bye:'Thank you!\nOld Town Vistula'},
+  bye:'Thank you!'},
  pl:{subj:'Opłata miejscowa',hi:n=>'Dzień dobry,',hiN:'Dzień dobry,',stay:'Mamy nadzieję, że pobyt przebiega przyjemnie!',
   law:'Od 1 stycznia 2027 r. Miasto Kraków pobiera nową opłatę miejscową: 5 zł za osobę za każdą noc. Z mocy prawa musimy pobrać ją od gości i przekazać do miasta. Nie jest wliczona w cenę rezerwacji.',
   part:'Dotyczy wyłącznie nocy od 1 stycznia 2027 r.',
   sum:(n,o,k)=>`Za Państwa pobyt: ${o} os. × ${n} ${n===1?'noc':n<5?'noce':'nocy'} × 5 zł = ${k} zł.`,
   data:w=>`Przepisy wymagają też, abyśmy zarejestrowali imię, nazwisko i adres zamieszkania każdego gościa. Prosimy wpisać te dane i zapłacić kartą ${w?'przed wymeldowaniem':'przed przyjazdem'}:`,
-  bye:'Dziękujemy!\nOld Town Vistula'},
+  bye:'Dziękujemy!'},
  de:{subj:'Kurtaxe Krakau',hi:n=>`Hallo ${n},`,hiN:'Hallo,',stay:'Wir hoffen, Sie genießen Ihren Aufenthalt!',
   law:'Ab dem 1. Januar 2027 erhebt die Stadt Krakau eine neue Kurtaxe von 5 PLN pro Person und Nacht. Wir sind gesetzlich verpflichtet, sie von den Gästen zu erheben und an die Stadt abzuführen. Sie ist nicht im Buchungspreis enthalten.',
   part:'Sie gilt nur für Nächte ab dem 1. Januar 2027.',
   sum:(n,o,k)=>`Für Ihren Aufenthalt: ${o} ${o===1?'Person':'Personen'} × ${n} ${n===1?'Nacht':'Nächte'} × 5 PLN = ${k} PLN.`,
   data:w=>`Das Gesetz verpflichtet uns außerdem, den vollständigen Namen und die Wohnadresse jedes Gastes zu registrieren. Bitte geben Sie diese ${w?'vor dem Check-out':'vor dem Check-in'} ein und zahlen Sie per Karte:`,
-  bye:'Danke!\nOld Town Vistula'},
+  bye:'Danke!'},
  ua:{subj:'Туристичний збір у Кракові',hi:n=>'Добрий день,',hiN:'Добрий день,',stay:'Сподіваємося, вам подобається перебування!',
   law:'З 1 січня 2027 року місто Краків стягує новий місцевий збір: 5 злотих з особи за кожну ніч. За законом ми зобов’язані стягнути його з гостей і перерахувати місту. Він не входить у вартість бронювання.',
   part:'Збір стосується лише ночей з 1 січня 2027 року.',
   sum:(n,o,k)=>`За ваше перебування: ${o} ос. × ${n} ${n===1?'ніч':n<5?'ночі':'ночей'} × 5 зл = ${k} зл.`,
   data:w=>`Закон також зобов’язує нас зареєструвати ім’я, прізвище та адресу проживання кожного гостя. Будь ласка, введіть ці дані та оплатіть карткою ${w?'до виїзду':'до заїзду'}:`,
-  bye:'Дякуємо!\nOld Town Vistula'},
+  bye:'Дякуємо!'},
  ar:{subj:'رسوم السياحة في كراكوف',hi:n=>`مرحباً ${n}،`,hiN:'مرحباً،',stay:'نأمل أن تستمتعوا بإقامتكم!',
   law:'اعتباراً من 1 يناير 2027 تفرض مدينة كراكوف رسماً سياحياً جديداً قدره 5 زلوتي للشخص الواحد عن كل ليلة. نحن ملزمون قانونياً بتحصيله من الضيوف ودفعه إلى المدينة. هذا الرسم غير مشمول في سعر الحجز.',
   part:'يُطبَّق الرسم فقط على الليالي ابتداءً من 1 يناير 2027.',
   sum:(n,o,k)=>`عن إقامتكم: عدد الضيوف ${o} × عدد الليالي ${n} × 5 زلوتي = ${k} زلوتي.`,
   data:w=>`كما يُلزمنا القانون بتسجيل الاسم الكامل وعنوان السكن لكل ضيف. يُرجى إدخال هذه البيانات والدفع بالبطاقة ${w?'قبل المغادرة':'قبل الوصول'}:`,
-  bye:'شكراً لكم!\nOld Town Vistula'}};
+  bye:'شكراً لكم!'}};
 const OM_DE=['DE','AT','CH','LI','LU','DEU','AUT','CHE','LIE','LUX'];
 function omLangFor(r){if(S.omLang!=='auto')return S.omLang;const c=String(r&&r.kraj||'').toUpperCase();return(c==='PL'||c==='POL')?'pl':OM_DE.includes(c)?'de':(c==='UA'||c==='UKR')?'ua':['SA','SAU','AE','ARE'].includes(c)?'ar':'en';}
+function omSig(apt){const a=String(apt||'');
+  if(/^L25/i.test(a))return'L25 Premium Apartments';
+  if(/Szczepa/i.test(a))return'Old Town PLAC SZCZEPAŃSKI Premium Apartments';
+  if(/^Wawel II/i.test(a))return'Old Town WAWEL II Premium Apartments';
+  if(/^Wawel/i.test(a))return'Old Town WAWEL Premium Apartment';
+  if(/^Bronowicka/i.test(a))return'Bronowicka Premium Apartment';
+  if(/^Stawowa/i.test(a))return'Stawowa Premium Apartment';
+  return'Old Town Vistula Premium Apartments';}
 function omMsg(rez,apt){
   const r=findRow(rez,apt),it=S.om.find(i=>i.rez===rez&&i.apt===apt);if(!r||!it||!it.link)return null;
   const T=OM_TXT[omLangFor(r)]||OM_TXT.en,today=dk(new Date());
@@ -330,7 +338,7 @@ function omMsg(rez,apt){
   const first=String(r.gosc||'').trim().split(/\s+/)[0]||'';
   const lines=[first?T.hi(first):T.hiN,''];
   if(during)lines.push(T.stay,'');
-  lines.push(T.law+(r.od<OM_START?' '+T.part:''),'',T.sum(n,o,k),'',T.data(during),it.link,'',T.bye);
+  lines.push(T.law+(r.od<OM_START?' '+T.part:''),'',T.sum(n,o,k),'',T.data(during),it.link,'',T.bye,omSig(r.apt));
   return{subj:`${T.subj} – ${r.voucher||r.resId}`,text:lines.join('\n'),during};
 }
 function omMsgSend(rez,apt,btn){
