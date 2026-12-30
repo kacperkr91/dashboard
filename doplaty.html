@@ -332,13 +332,13 @@ function omSig(apt){const a=String(apt||'');
   return'Old Town Vistula Premium Apartments';}
 function omMsg(rez,apt){
   const r=findRow(rez,apt),it=S.om.find(i=>i.rez===rez&&i.apt===apt);if(!r||!it||!it.link)return null;
-  const T=OM_TXT[omLangFor(r)]||OM_TXT.en,today=dk(new Date());
+  const L1=OM_TXT[omLangFor(r)]?omLangFor(r):'en',T=OM_TXT[L1],today=dk(new Date());
   const during=r.od<today&&today<r.do;
   const n=omNights(r.od,r.do),o=+it.osoby||+r.osoby||1,k=(+it.kwota||n*o*OM_RATE).toFixed(2).replace(/\.00$/,'');
   const first=String(r.gosc||'').trim().split(/\s+/)[0]||'';
   const lines=[first?T.hi(first):T.hiN,''];
   if(during)lines.push(T.stay,'');
-  lines.push(T.law+(r.od<OM_START?' '+T.part:''),'',T.sum(n,o,k),'',T.data(during),'',it.link,'',T.bye,omSig(r.apt));
+  lines.push(T.law+(r.od<OM_START?' '+T.part:''),'',T.sum(n,o,k),'',T.data(during),'',it.link+(it.link.includes('?')?'&':'?')+'l='+({ua:'uk'}[L1]||L1),'',T.bye,omSig(r.apt));
   return{subj:`${T.subj} – ${r.voucher||r.resId}`,text:lines.join('\n'),during};
 }
 function omMsgSend(rez,apt,btn){
