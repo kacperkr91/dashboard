@@ -405,6 +405,7 @@ function renderOm(){
           :`<button class="btn" onclick="omEditOs(${a1},${a2})">✎ Osoby</button><button class="btn pri" onclick="omMsgSend(${a1},${a2},this)">Wiadomość ${omLangFor(r).toUpperCase()}</button><button class="btn" onclick="lCopy(${ak},this)">Kopiuj link</button>${st==='todo'?`<button class="btn" onclick="lSent(${ak},true)">✓ Wysłano</button>`:`<button class="btn" onclick="lSent(${ak},false)">↺</button>`}${delBtn(key)}`;
         body=`<a class="url" href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.link)}</a>
           <div class="sub" style="margin-top:4px">${(+it.gcnt||0)>=Math.max(1,+it.osoby||1)?`Dane gości: ${+it.gcnt}/${+it.osoby||1} · ${esc(it.addr||'')}`:`<span style="color:#b45309">Dane gości: ${+it.gcnt||0}/${+it.osoby||1} – gość uzupełni je przez link</span>`}${it.nrPot?` · ${esc(it.nrPot)}`:''}</div>
+          ${it.status!=='PAID'?`<div class="sub" style="margin-top:2px">${(+it.opens||0)>0?`👁 otwarto ${fd(it.openedAt)} ${String(it.openedAt).slice(11,16)}${+it.opens>1?` · ${+it.opens}×`:''}`:'<span style="color:#94a3b8">👁 jeszcze nie otwierano</span>'}</div>`:''}
           <div class="acts" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px"><span class="badge" style="background:${bg};color:${fg};align-self:center;margin-right:auto">${l}</span>${acts}</div>`;
       }
       return`<div class="card st-${st}"><div class="top"><div><div><span class="apt">${esc(r.apt)}</span> · ${esc(r.gosc||'—')}</div>
