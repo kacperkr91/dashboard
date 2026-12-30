@@ -50,6 +50,14 @@
   .grp{font-weight:700;margin:16px 4px 8px}
   iframe.pv{width:100%;height:55vh;border:1px solid #cbd5e1;border-radius:9px;background:#fff}
   textarea.html{width:100%;height:55vh;font:12px/1.4 ui-monospace,Menlo,monospace;border:1px solid #cbd5e1;border-radius:9px;padding:8px}
+  .dni{display:grid;grid-template-columns:auto auto 1fr;gap:6px}
+  .dni .btn{padding:10px 12px;font-size:15px;white-space:nowrap}
+  .kal{display:flex;border:1px solid #cbd5e1;border-radius:9px;background:#fff;overflow:hidden;min-width:0}
+  .kal button{border:0;background:transparent;font-size:20px;padding:0 12px;cursor:pointer}
+  .kal input{border:0;background:transparent;flex:1;min-width:0;text-align:center;font-size:15px;padding:8px 0}
+  .kal.on{background:#1e3a5f;border-color:#1e3a5f;color:#fff}
+  .kal.on input{color-scheme:dark}
+  @media(max-width:400px){.dni{grid-template-columns:1fr 1fr}.kal{grid-column:1/-1}.kal input{padding:10px 0}}
   .rooms{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 10px}
   .rooms button{font-size:13px;padding:5px 8px}
   #modal{position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:10;display:flex;align-items:center;justify-content:center;padding:12px}
@@ -75,7 +83,7 @@ const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||'';localSt
 const dt=s=>s?`${s.slice(8,10)}.${s.slice(5,7)} ${s.slice(11,16)}`:'';
 const dz=s=>`${s.slice(8,10)}.${s.slice(5,7)}`;
 const natural=(a,b)=>String(a).localeCompare(String(b),'pl',{numeric:true});
-const S={tab:'dzis',d:null,q:'',hq:'',f:'all',busy:'',err:'',ed:null,mod:null,load:false,ts:0};
+const S={tab:'dzis',d:null,q:'',hq:'',f:'day',day:'',busy:'',err:'',ed:null,mod:null,load:false,ts:0};
 
 async function call(action,p={}){
   const url=ls('wd_url'),k=ls('wd_key');let t;
@@ -108,18 +116,27 @@ const badge=(st)=>{const[l,b,f]=ST[st]||[st,'#e2e8f0','#334155'];return`<span cl
 
 /* ── Goście ── */
 const ZLE=['BŁĄD','BRAK E-MAILA','WYSYŁAM'];
+const dodajD=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
+const DNI=['niedziela','poniedziałek','wtorek','środa','czwartek','piątek','sobota'];
+function idzDzien(d){S.f='day';S.q='';S.day=!d||d===S.d.teraz.slice(0,10)?'':d;render();}
+function przyj(n){const a=n%10,b=n%100;return n+(n===1?' przyjazd':a>1&&a<5&&(b<12||b>14)?' przyjazdy':' przyjazdów');}
+function skrot(l){const c={};l.forEach(r=>{if(!r.w.length){const k=r.kanal==='Airbnb'?'Airbnb (szablon w Airbnb)':'bez kampanii';c[k]=(c[k]||0)+1;}
+    r.w.forEach(w=>{const k=ZLE.includes(w.st)?'do sprawdzenia':w.st==='WYSŁANO'?(jestTest(w)?'test':'wysłane'):w.st==='PLAN'||w.st==='KOLEJKA'?'zaplanowane':w.st==='POMINIĘTO'?'pominięte':'poza aplikacją';c[k]=(c[k]||0)+1;});});
+  return Object.keys(c).map(k=>`${k}: <b>${c[k]}</b>`).join(' · ');}
 function vDzis(){
-  const dz0=S.d.teraz.slice(0,10),q=norm(S.q.trim());
+  const dz0=S.d.teraz.slice(0,10),q=norm(S.q.trim()),jutro=dodajD(dz0,1),dzien=S.day||dz0;
   let l=S.d.rez.slice();
   if(q)l=l.filter(r=>norm(`${r.gosc} ${r.nr} ${r.apt}`).includes(q));
   else if(S.f==='zle')l=l.filter(r=>r.w.some(w=>ZLE.includes(w.st)));
+  else if(S.f==='day')l=l.filter(r=>r.od.slice(0,10)===dzien);
   else l=l.filter(r=>r.od.slice(0,10)>=dz0);
   l.sort((a,b)=>a.od.slice(0,10).localeCompare(b.od.slice(0,10))||natural(a.apt,b.apt));
+  const ile=d=>S.d.rez.filter(r=>r.od.slice(0,10)===d).length,ostatni=S.d.rez.reduce((a,r)=>r.od.slice(0,10)>a?r.od.slice(0,10):a,dz0);
   const zle=S.d.rez.filter(r=>r.w.some(w=>ZLE.includes(w.st))).length;
   let day='',h='';
   l.forEach(r=>{
     const d=r.od.slice(0,10);
-    if(d!==day){day=d;const n=['nd','pn','wt','śr','cz','pt','sb'][new Date(d+'T12:00').getDay()];h+=`<div class="day"><span>${d===dz0?'Dziś, ':''}${n} ${dz(d)}</span><span class="sub">${l.filter(x=>x.od.slice(0,10)===d).length} przyjazdów</span></div>`;}
+    if(d!==day){day=d;const x=l.filter(x=>x.od.slice(0,10)===d);h+=`<div class="day" style="display:block"><div class="row sp"><span>${d===dz0?'Dziś, ':d===jutro?'Jutro, ':''}${DNI[new Date(d+'T12:00').getDay()]} ${dz(d)}</span><span>${przyj(x.length)}</span></div><div class="sub" style="font-weight:400">${skrot(x)}</div></div>`;}
     const w=r.w.map(w=>{const k=K(w.k),z=A(w.k,r.comId,r.obkId);
       const kiedy=w.st==='PLAN'?dt(w.start):w.czas?dt(w.czas):'';
       return`<div class="msg"><div class="row sp"><span>${esc(k.nazwa)}</span><span class="row">${w.st==='WYSŁANO'&&jestTest(w)?'<span class="badge" style="background:#fef3c7;color:#92400e">Test, tylko do Ciebie</span>':badge(w.st)}<span class="sub">${kiedy}</span></span></div>
@@ -133,8 +150,10 @@ function vDzis(){
       ${w||(r.kanal==='Airbnb'?'':'<div class="msg sub">Żadna kampania nie obejmuje tej rezerwacji.</div>')}</div>`;
   });
   return`<input id="q" class="in" style="margin:0 0 8px" type="search" placeholder="Szukaj: gość, nr rezerwacji, apartament" value="${esc(S.q)}" oninput="szukaj('q',this.value)">
-    <div class="row"><button class="btn ${S.f==='all'?'on':''}" onclick="S.f='all';render()">Przyjazdy</button><button class="btn ${S.f==='zle'?'on':''}" onclick="S.f='zle';render()">Do sprawdzenia ${zle}</button></div>
-    ${h||`<div class="empty">${S.f==='zle'?'Wszystko w porządku.':'Brak rezerwacji.'}</div>`}`;
+    <div class="dni"><button class="btn ${!q&&S.f==='day'&&dzien===dz0?'on':''}" onclick="idzDzien('')">Dziś <b>${ile(dz0)}</b></button><button class="btn ${!q&&S.f==='day'&&dzien===jutro?'on':''}" onclick="idzDzien('${jutro}')">Jutro <b>${ile(jutro)}</b></button>
+      <span class="kal ${!q&&S.f==='day'&&dzien!==dz0&&dzien!==jutro?'on':''}"><button aria-label="Poprzedni dzień" onclick="idzDzien('${dodajD(dzien,-1)}')">‹</button><input type="date" aria-label="Wybierz dzień" value="${dzien}" onchange="this.value&&idzDzien(this.value)"><button aria-label="Następny dzień" onclick="idzDzien('${dodajD(dzien,1)}')">›</button></span></div>
+    <div class="row" style="margin-top:6px"><button class="btn s ${!q&&S.f==='all'?'on':''}" onclick="S.f='all';S.q='';render()">Wszystkie od dziś</button><button class="btn s ${!q&&S.f==='zle'?'on':''}" ${zle?'style="border-color:#dc2626"':''} onclick="S.f='zle';S.q='';render()">Do sprawdzenia <b>${zle}</b></button></div>
+    ${h||`<div class="empty">${q?'Nic nie znaleziono.':S.f==='zle'?'Wszystko w porządku.':S.f==='day'?(dzien>ostatni?`Lista sięga teraz do ${dz(ostatni)}. Późniejsze przyjazdy pojawią się bliżej terminu.`:`Brak przyjazdów ${dz(dzien)}.`):'Brak rezerwacji.'}</div>`}`;
 }
 let qt;function szukaj(k,v){S[k]=v;clearTimeout(qt);qt=setTimeout(()=>{render();const e=document.getElementById(k);if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},200);}
 const ramka=(html,extra='')=>`<iframe class="pv" sandbox="${extra}" srcdoc="${esc('<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>body{font:15px Arial,sans-serif;margin:12px}</style></head><body>'+html+'</body></html>')}" title="Treść wiadomości"></iframe>`;
