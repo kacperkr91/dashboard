@@ -63,6 +63,9 @@
   #modal{position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:10;display:flex;align-items:center;justify-content:center;padding:12px}
   #modal>div{background:#fff;border-radius:14px;padding:14px;width:100%;max-width:640px;max-height:94vh;overflow:auto}
   #toast{position:fixed;left:10px;right:10px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:600px;margin:auto;background:#0f172a;color:#fff;padding:12px 14px;border-radius:10px;font-size:14px;z-index:20}
+  a.btn{text-decoration:none;display:inline-block}
+  .btn.wa{background:#15803d;border-color:#15803d;color:#fff;font-weight:600}
+  textarea.wt{width:100%;height:38vh;font-size:15px;border:1px solid #cbd5e1;border-radius:9px;padding:9px;background:#f0fdf4}
   :focus-visible{outline:2px solid #2563eb;outline-offset:2px}
 </style>
 </head>
@@ -74,7 +77,7 @@ const TYP={BOOK:'Po rezerwacji',ARRIVAL:'Przyjazd',DEPARTURE:'Wyjazd'};
 const LANG={pl:'Polski',en:'English',de:'Deutsch',uk:'Українська'};
 const ST={'WYSYŁANIE':['Wysyłam…','#fef3c7','#92400e'],'ZAPISUJĘ':['Zapisuję…','#fef3c7','#92400e'],'WYSŁANO':['Wysłano','#dcfce7','#166534'],'PLAN':['Zaplanowane','#e0e7ff','#3730a3'],'KOLEJKA':['Zaraz wyjdzie','#fef3c7','#92400e'],'WYSYŁAM':['Niepewne','#fee2e2','#991b1b'],
   'BŁĄD':['Błąd','#fee2e2','#991b1b'],'BRAK E-MAILA':['Brak e-maila','#fee2e2','#991b1b'],'POMINIĘTO':['Pominięto','#e2e8f0','#334155'],'WYŁĄCZONA':['Kampania wyłączona','#e2e8f0','#334155'],
-  'MINĘŁO':['Nie wysłano, termin minął','#e2e8f0','#334155'],'PRZED STARTEM':['Sprzed włączenia','#e2e8f0','#334155'],'STOP':['Wstrzymane','#e2e8f0','#334155']};
+  'MINĘŁO':['Nie wysłano, termin minął','#e2e8f0','#334155'],'PRZED STARTEM':['Sprzed włączenia','#e2e8f0','#334155'],'STOP':['Wstrzymane','#e2e8f0','#334155'],'WHATSAPP':['WhatsApp','#dcfce7','#166534']};
 const KANAL={'Booking.com':['#dbeafe','#1d4ed8'],'Airbnb':['#ffe4e6','#be123c'],'Profitroom':['#f3e8ff','#7e22ce'],'Własna':['#ccfbf1','#0f766e']};
 const POLA=['imie','gosc','apartament','przyjazd','wyjazd','noce','osoby','nr','kod'];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -161,7 +164,8 @@ function vDzis(){
       const kiedy=w.st==='PLAN'?dt(w.start):w.czas?dt(w.czas):'';
       return`<div class="msg"><div class="row sp"><div><div>${esc(k.nazwa)}</div>${r.kanal==='Airbnb'?'':`<div class="sub">${esc(r.kraj||'kraj nieznany')} → ${esc(LANG[r.lang]||r.lang)}</div>`}</div><span class="row">${w.st==='WYSŁANO'&&jestTest(w)?'<span class="badge" style="background:#fef3c7;color:#92400e">Test, tylko do Ciebie</span>':badge(w.st)}<span class="sub">${kiedy}</span></span></div>
         ${w.info&&w.st!=='WYSŁANO'?`<div class="sub">${esc(w.info)}</div>`:''}
-        <div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn s" onclick="podglad(${z})">Podgląd</button>
+        ${w.wa?`<div class="sub">WhatsApp: ${w.wa.test?'test do Ciebie':'wysłano'} ${dt(w.wa.czas)}</div>`:''}
+        <div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn s" onclick="podglad(${z})">Podgląd</button><button class="btn s" onclick="whats(${z})">WhatsApp</button>
         ${w.st==='WYSYŁANIE'||w.st==='ZAPISUJĘ'?'':w.st==='WYSŁANO'?`<button class="btn s" onclick="pytaj(${z},true)">Wyślij ponownie</button>`:`<button class="btn s" onclick="pytaj(${z},false)">Wyślij teraz</button>`}
         ${['PLAN','KOLEJKA','BRAK E-MAILA','BŁĄD','WYSYŁAM'].includes(w.st)?`<button class="btn s" onclick="pomin(${z},false)">Pomiń</button>`:w.st==='POMINIĘTO'?`<button class="btn s" onclick="pomin(${z},true)">Cofnij</button>`:''}</div></div>`;}).join('');
     const air=r.kanal==='Airbnb',kc=KANAL[r.kanal]||KANAL['Własna'];
@@ -214,6 +218,68 @@ function wyslij(id,c,o,lang,test,pon){zamknij();
     if(S.d.tryb===(d.test?'TEST':'LIVE')){const r=Rz(c,o);w.st='WYSŁANO';w.czas=zegar();w.info=(d.test?'test, ':'')+'ręcznie';
       S.d.log.unshift({czas:w.czas,kampId:id,kampania:K(id).nazwa,comId:c,nr:r.nr,apt:r.apt,gosc:r.gosc,email:r.emaile,lang,status:'WYSŁANO',info:w.info});}});}
 function pomin(id,c,o,cofnij){zmien(id,c,o,'ZAPISUJĘ',()=>call('pomin',{id,comId:c,obkId:o,cofnij}),(d,w)=>{w.info='';w.czas=cofnij?'':zegar();w.st=!cofnij?'POMINIĘTO':w.start>zegar()?'PLAN':'KOLEJKA';});}
+
+/* ── WhatsApp: treść z kampanii jako zwykły tekst; wysyła człowiek w WhatsAppie ── */
+function naWa(html){
+  const d=new DOMParser().parseFromString(html,'text/html'),R=[];
+  const nl=n=>{let k=0;for(let i=R.length-1;i>=0&&R[i].t==='\n';i--)k++;while(R.length&&k++<n)R.push({t:'\n'});};
+  const idz=(n,b)=>{
+    if(n.nodeType===3){const t=n.data.replace(/[ \t\r\n]+/g,' ');if(t)R.push({t,b});return;}
+    if(n.nodeType!==1||/^(STYLE|SCRIPT|HEAD|TITLE)$/.test(n.tagName))return;
+    if(n.tagName==='BR'){R.push({t:'\n'});return;}
+    const w=n.style&&n.style.fontWeight,g=/^(B|STRONG|H[1-6])$/.test(n.tagName)?true:w?/bold|[6-9]00/.test(w):b;
+    const o=/^(P|H[1-6]|UL|OL|TABLE)$/.test(n.tagName)?2:/^(DIV|TR|LI|SECTION|CENTER)$/.test(n.tagName)?1:0;
+    if(o)nl(o);if(n.tagName==='LI')R.push({t:'• '});
+    n.childNodes.forEach(x=>idz(x,g));if(/^(TD|TH)$/.test(n.tagName))R.push({t:' '});
+    if(n.tagName==='A'){const h=n.getAttribute('href')||'';if(/^https?:/.test(h)&&!n.textContent.includes(h.replace(/^https?:\/\/|\/$/g,'')))R.push({t:' '+h});}
+    if(o)nl(o);};
+  idz(d.body,false);
+  const L=[[]];R.forEach(x=>{if(x.t==='\n')L.push([]);else{const l=L[L.length-1],p=l[l.length-1],b=!!x.b;if(p&&(p.b===b||!x.t.trim()))p.t+=x.t;else l.push({t:x.t,b});}});
+  return L.map(l=>l.map(x=>{if(!x.b||!x.t.trim())return x.t;const m=x.t.match(/^(\s*)([\s\S]*?)(\s*)$/);return m[1]+'*'+m[2].replace(/\*/g,'')+'*'+m[3];}).join('').replace(/[ \u00a0]+/g,' ').trim()).join('\n').replace(/\n{3,}/g,'\n\n').trim();
+}
+// Krótka wersja: powitanie i części oznaczone 📍 (adres) oraz 🔑 (kody). Gdy treść ma inny układ, zostaje tylko cała.
+function krotka(t){const c=t.split(/\n(?=\*?\p{Extended_Pictographic})/u),w=c.slice(1).filter(x=>/^\*?(📍|🔑)/u.test(x)).map(x=>x.trim());
+  return w.some(x=>/^\*?📍/u.test(x))&&w.some(x=>/^\*?🔑/u.test(x))?[c[0].split('\n')[0].trim(),...w,S.d.ust.NAZWA].join('\n\n'):'';}
+function numer(v){const s=String(v||'').trim(),d=s.replace(/\D/g,''),n=s.startsWith('+')?d:d.startsWith('00')?d.slice(2):d.length===9?'48'+d:d;return/^[1-9]\d{9,14}$/.test(n)?n:'';}
+const el=i=>document.getElementById(i);
+async function whats(id,c,o,lang){
+  if(!S.swieze)return toast('Chwila, pobieram aktualny stan…');
+  const r=Rz(c,o),st=S.wa&&S.wa.id===id&&S.wa.c===c&&lang?S.wa:null,g=st?el('wg').value:r.telefon,m=st&&el('wm')?el('wm').value:S.d.ust.TEST_TEL;
+  const x=S.wa={id,c,o,g:g||'',m:m||'',cala:st?st.cala:false,test:S.d.tryb!=='LIVE'};
+  S.mod={h:'<div class="empty">Ładowanie…</div>'};modal();
+  try{const d=await call('podglad',{id,comId:c,obkId:o,lang});if(S.wa!==x||!S.mod)return;
+    x.lang=d.lang;x.t=naWa(d.html);x.k=krotka(x.t);if(!x.k)x.cala=true;
+    S.mod={h:`<div class="row sp"><b>WhatsApp: ${esc(K(id).nazwa)}</b><button class="btn s" onclick="zamknij()">Zamknij</button></div><div class="sub" style="margin:4px 0 8px">${esc(r.apt)} · ${esc(r.gosc)} · ${esc(r.kanal)}</div>
+      ${x.test?'<div class="warn">Tryb testowy: otworzy się rozmowa z Tobą, nie z gościem.</div><label>Twój numer<input id="wm" class="in" type="tel" autocomplete="off" placeholder="600 700 800"></label>':''}
+      <label>Numer gościa${x.test?' (teraz tylko się zapisze)':''}<input id="wg" class="in" type="tel" autocomplete="off" placeholder="600 700 800, zagraniczny z +"></label>
+      <div class="row" style="margin-bottom:6px">${Object.keys(LANG).map(l=>`<button class="btn s ${l===d.lang?'on':''}" onclick="whats(${A(id,c,o,l)})">${LANG[l]}</button>`).join('')}</div>
+      ${x.k?'<div class="row" style="margin-bottom:8px"><button id="wk" class="btn s" onclick="waTekst(false)">Adres i kody</button><button id="wc" class="btn s" onclick="waTekst(true)">Cała wiadomość</button></div>':''}
+      <textarea id="wt" class="wt" aria-label="Treść wiadomości"></textarea>
+      <div id="we" role="alert" style="color:#b91c1c;font-size:14px;min-height:20px"></div>
+      <div class="row" style="justify-content:flex-end"><button class="btn" onclick="waKopiuj()">Kopiuj treść</button><a id="wo" class="btn wa" href="https://api.whatsapp.com/send" target="_blank" rel="noopener noreferrer" onclick="return waOtworz(this)">Otwórz WhatsApp</a></div>
+      <div id="wp" class="msg" hidden><b>Wiadomość wysłana w WhatsAppie?</b><div class="row" style="margin-top:8px"><button class="btn pri" onclick="waTak()">Tak, wysłana</button><button class="btn" onclick="zamknij()">Nie</button></div></div>`};
+    modal();el('wg').value=x.g;if(x.test)el('wm').value=x.m;waTekst(x.cala);
+  }catch(e){if(S.wa!==x)return;S.mod={h:`<p>${esc(e.message)}</p><button class="btn" onclick="zamknij()">Zamknij</button>`};modal();}
+}
+function waTekst(cala){const x=S.wa;x.cala=cala;el('wt').value=(x.test?`[TEST: ${Rz(x.c,x.o).gosc}]\n\n`:'')+(cala?x.t:x.k);if(el('wk')){el('wk').classList.toggle('on',!cala);el('wc').classList.toggle('on',cala);}}
+async function waKopiuj(){try{await navigator.clipboard.writeText(el('wt').value);toast('Skopiowano treść');}catch(e){el('wt').select();toast('Zaznaczyłem treść, skopiuj ją ręcznie');}}
+function waOtworz(a){
+  const x=S.wa,g=el('wg').value.trim(),gn=numer(g),n=x.test?numer(el('wm').value):gn,blad=t=>{el('we').textContent=t;return false;};
+  if(x.test&&!n)return blad('Wpisz swój numer.');
+  if(g&&!gn||!x.test&&!gn)return blad('Wpisz numer gościa, zagraniczny z + i kierunkowym.');
+  if((S.d.tryb!=='LIVE')!==x.test)return blad('Tryb się zmienił. Zamknij to okno i otwórz jeszcze raz.');
+  el('we').textContent='';x.n='+'+n;
+  a.href='https://api.whatsapp.com/send?phone='+n+'&text='+encodeURIComponent(el('wt').value);
+  const zapis=(p,po)=>{S.wer++;po();call(...p).catch(e=>toast('Numer się nie zapisał: '+e.message)).finally(()=>{S.wer++;});};
+  if(gn&&'+'+gn!==Rz(x.c,x.o).telefon)zapis(['telefon',{comId:x.c,telefon:'+'+gn}],()=>S.d.rez.forEach(r=>{if(r.comId===x.c)r.telefon='+'+gn;}));
+  if(x.test&&'+'+n!==S.d.ust.TEST_TEL)zapis(['ustaw',{ust:{TEST_TEL:'+'+n}}],()=>{S.d.ust.TEST_TEL='+'+n;});
+  el('wp').hidden=false;setTimeout(()=>el('wp')&&el('wp').scrollIntoView({block:'nearest'}),50);
+  return true;
+}
+async function waTak(){const x=S.wa,w=wpis(x.id,x.c,x.o),r=Rz(x.c,x.o),czas=zegar();zamknij();S.wer++;
+  if(w)w.wa={czas,test:x.test};S.d.log.unshift({czas,kampId:x.id,kampania:K(x.id).nazwa,comId:x.c,nr:r.nr,apt:r.apt,gosc:r.gosc,email:x.n,lang:x.lang,status:'WHATSAPP',info:x.test?'test':''});render();
+  try{await call('whatsapp',{id:x.id,comId:x.c,obkId:x.o,telefon:x.n,lang:x.lang,test:x.test});toast('Zapisano w historii');}catch(e){toast('Nie zapisano w historii: '+e.message);}
+  S.wer++;zapamietaj();boot(true);}
 
 /* ── Kampanie ── */
 function vKamp(){
@@ -285,13 +351,14 @@ function vUst(){const u=S.d.ust;if(!S.swieze)return'<div class="empty">Ładowani
   <div class="card"><label>Nadawca (e-mail)<input class="in" id="uN" value="${esc(u.NADAWCA)}"></label>${S.d.nadawcaOk?'':'<div class="warn">Gmail nie ma jeszcze zgody na ten adres. Dodaj go: Gmail → Ustawienia → Konta → Wyślij pocztę jako.</div>'}
     <label>Nazwa nadawcy<input class="in" id="uZ" value="${esc(u.NAZWA)}"></label>
     <label>Adres do testów<input class="in" id="uT" type="email" placeholder="puste = konto skryptu" value="${esc(u.TEST_EMAIL)}"></label>
+    <label>Twój numer do testów WhatsApp<input class="in" id="uW" type="tel" value="${esc(u.TEST_TEL||'')}"></label>
     <label>Adres do alertów<input class="in" id="uA" type="email" placeholder="puste = konto skryptu" value="${esc(u.ALERT_EMAIL)}"></label>
     <label>Język wiadomości<select class="in" id="uJ"><option value="kraj">wg kraju gościa</option><option value="previo" ${u.JEZYK==='previo'?'selected':''}>wg języka w Previo</option></select></label>
     <button class="btn pri" onclick="ustaw()">Zapisz</button></div>
   <div class="card"><b>Kody do apartamentów</b><p class="sub">Potrzebne tylko tam, gdzie w treści jest pole <code>{{kod}}</code>.</p>
     <div class="g2">${S.d.apt.slice().sort((a,b)=>natural(a.nazwa,b.nazwa)).map(a=>`<label>${esc(a.nazwa)}<input class="in kod" data-o="${esc(a.obkId)}" value="${esc(a.kod)}" autocomplete="off"></label>`).join('')}</div><button class="btn pri" onclick="ustawKody()">Zapisz kody</button></div>
   <button class="btn" onclick="act('Pobieram…',()=>call('odswiez'),'Pobrano z Previo')">Pobierz teraz z Previo</button> <button class="btn" onclick="rozlacz()">Zmień URL lub klucz</button>`;}
-function ustaw(){const v=i=>document.getElementById(i).value;const ust={NADAWCA:v('uN'),NAZWA:v('uZ'),TEST_EMAIL:v('uT'),ALERT_EMAIL:v('uA'),JEZYK:v('uJ')};act('Zapisuję…',async()=>{await call('ustaw',{ust});Object.assign(S.d.ust,ust);},'Zapisano');}
+function ustaw(){const v=i=>document.getElementById(i).value;const ust={NADAWCA:v('uN'),NAZWA:v('uZ'),TEST_EMAIL:v('uT'),ALERT_EMAIL:v('uA'),JEZYK:v('uJ'),TEST_TEL:v('uW')};act('Zapisuję…',async()=>{await call('ustaw',{ust});Object.assign(S.d.ust,ust);},'Zapisano');}
 function ustawKody(){const apt=[...document.querySelectorAll('.kod')].map(e=>({obkId:e.dataset.o,kod:e.value}));act('Zapisuję…',async()=>{await call('ustaw',{apt});apt.forEach(x=>{const a=S.d.apt.find(a=>a.obkId===x.obkId);if(a)a.kod=x.kod.trim();});},'Zapisano kody');}
 function oknoTryb(t){if(t===S.d.tryb)return;const on=S.d.kamp.filter(k=>k.wl).length;
   const o={LIVE:['Włączyć wysyłkę do gości?',`Włączone kampanie: ${on} z ${S.d.kamp.length}. Zaraz po włączeniu wyłącz te same kampanie w mailingu Previo, inaczej goście dostaną wiadomości dwa razy.`],TEST:['Przejść w tryb testowy?','Goście nic nie dostaną. Kopie przyjdą na Twój adres.'],STOP:['Zatrzymać wysyłkę?','Goście przestaną dostawać kody z tej aplikacji.']}[t];
