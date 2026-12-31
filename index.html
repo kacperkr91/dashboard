@@ -25,6 +25,25 @@
     }
     return of(input,init);
   };
+  const DEF_URL='https://script.google.com/macros/s/AKfycbw6SSM6aWlsR-druWOoRgJilY_94QHFzBsev-sSnWrrOQhB6KontpubGq6HZcsSrrFx/exec';
+  function needKey(msg){
+    if(document.getElementById('gwBanner'))return;
+    const d=document.createElement('div');d.id='gwBanner';
+    d.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:99999;background:#7c2d12;color:#fff;padding:14px 16px;border-radius:12px;font:14px/1.4 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.3);display:flex;gap:12px;align-items:center;flex-wrap:wrap';
+    d.innerHTML='<div style="flex:1;min-width:220px"><b>Dashboard nie może wczytać danych.</b><br>'+msg+'</div><button style="background:#fff;color:#7c2d12;border:0;border-radius:8px;padding:9px 14px;font-weight:700;cursor:pointer">Wpisz klucz</button>';
+    d.querySelector('button').onclick=()=>{
+      const k=prompt('Wklej swój osobisty klucz dostępu (dostajesz go od Kacpra):');
+      if(!k||!k.trim())return;
+      try{if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(localStorage.getItem('om_url')||''))localStorage.setItem('om_url',DEF_URL);localStorage.setItem('om_key',k.trim());}catch(e){}
+      location.reload();
+    };
+    (document.body||document.documentElement).appendChild(d);
+  }
+  window.__gwNeedKey=needKey;
+  const chk=()=>{const g=cfg();
+    if(!g.k)return needKey('Na tym urządzeniu nie ma zapisanego osobistego klucza dostępu.');
+    if(window.__gw.fail>0&&window.__gw.ok===0)needKey('Zapisany klucz nie działa (usunięty lub błędny).');};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(chk,4000));else setTimeout(chk,4000);
 })();
 </script>
 
