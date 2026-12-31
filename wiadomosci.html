@@ -65,7 +65,9 @@
   #toast{position:fixed;left:10px;right:10px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:600px;margin:auto;background:#0f172a;color:#fff;padding:12px 14px;border-radius:10px;font-size:14px;z-index:20}
   a.btn{text-decoration:none;display:inline-block}
   .btn.wa{background:#15803d;border-color:#15803d;color:#fff;font-weight:600}
-  textarea.wt{width:100%;height:38vh;font-size:15px;border:1px solid #cbd5e1;border-radius:9px;padding:9px;background:#f0fdf4}
+  [hidden]{display:none!important}
+  .wt{width:100%;height:38vh;font-size:15px;border:1px solid #cbd5e1;border-radius:9px;padding:9px;background:#f0fdf4}
+  div.wt{white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere}
   :focus-visible{outline:2px solid #2563eb;outline-offset:2px}
 </style>
 </head>
@@ -250,22 +252,23 @@ async function whats(id,c,o,lang){
   try{const d=await call('podglad',{id,comId:c,obkId:o,lang});if(S.wa!==x||!S.mod)return;
     x.lang=d.lang;x.t=naWa(d.html);x.k=krotka(x.t);if(!x.k)x.cala=true;
     S.mod={h:`<div class="row sp"><b>WhatsApp: ${esc(K(id).nazwa)}</b><button class="btn s" onclick="zamknij()">Zamknij</button></div><div class="sub" style="margin:4px 0 8px">${esc(r.apt)} · ${esc(r.gosc)} · ${esc(r.kanal)}</div>
-      ${x.test?'<div class="warn">Tryb testowy: otworzy się rozmowa z Tobą, nie z gościem.</div><label>Twój numer<input id="wm" class="in" type="tel" autocomplete="off" placeholder="600 700 800"></label>':''}
+      ${x.test?`<div class="warn">Tryb testowy: wiadomość otworzy się do Ciebie${numer(x.m)?` (+${numer(x.m)}). <button class="btn s" onclick="el('wml').hidden=false;this.hidden=true;el('wm').focus()">Zmień</button>`:', nie do gościa.'}</div><label id="wml" ${numer(x.m)?'hidden':''}>Twój numer do testów (zapytam tylko raz)<input id="wm" class="in" type="tel" autocomplete="off" placeholder="600 700 800"></label>`:''}
       <label>Numer gościa${x.test?' (teraz tylko się zapisze)':''}<input id="wg" class="in" type="tel" autocomplete="off" placeholder="600 700 800, zagraniczny z +"></label>
       <div class="row" style="margin-bottom:6px">${Object.keys(LANG).map(l=>`<button class="btn s ${l===d.lang?'on':''}" onclick="whats(${A(id,c,o,l)})">${LANG[l]}</button>`).join('')}</div>
       ${x.k?'<div class="row" style="margin-bottom:8px"><button id="wk" class="btn s" onclick="waTekst(false)">Adres i kody</button><button id="wc" class="btn s" onclick="waTekst(true)">Cała wiadomość</button></div>':''}
-      <textarea id="wt" class="wt" aria-label="Treść wiadomości"></textarea>
+      <div id="wv" class="wt" tabindex="0" aria-label="Treść wiadomości"></div><textarea id="wt" class="wt" hidden aria-label="Popraw treść"></textarea><div id="wh" class="sub" hidden>Tekst między gwiazdkami WhatsApp pogrubi. Gość gwiazdek nie zobaczy.</div>
       <div id="we" role="alert" style="color:#b91c1c;font-size:14px;min-height:20px"></div>
-      <div class="row" style="justify-content:flex-end"><button class="btn" onclick="waKopiuj()">Kopiuj treść</button><a id="wo" class="btn wa" href="https://api.whatsapp.com/send" target="_blank" rel="noopener noreferrer" onclick="return waOtworz(this)">Otwórz WhatsApp</a></div>
+      <div class="row" style="justify-content:flex-end"><button id="wb" class="btn" onclick="waEdycja(el('wt').hidden)">Popraw</button><button class="btn" onclick="waKopiuj()">Kopiuj treść</button><a id="wo" class="btn wa" href="https://api.whatsapp.com/send" target="_blank" rel="noopener noreferrer" onclick="return waOtworz(this)">Otwórz WhatsApp</a></div>
       <div id="wp" class="msg" hidden><b>Wiadomość wysłana w WhatsAppie?</b><div class="row" style="margin-top:8px"><button class="btn pri" onclick="waTak()">Tak, wysłana</button><button class="btn" onclick="zamknij()">Nie</button></div></div>`};
     modal();el('wg').value=x.g;if(x.test)el('wm').value=x.m;waTekst(x.cala);
   }catch(e){if(S.wa!==x)return;S.mod={h:`<p>${esc(e.message)}</p><button class="btn" onclick="zamknij()">Zamknij</button>`};modal();}
 }
-function waTekst(cala){const x=S.wa;x.cala=cala;el('wt').value=(x.test?`[TEST: ${Rz(x.c,x.o).gosc}]\n\n`:'')+(cala?x.t:x.k);if(el('wk')){el('wk').classList.toggle('on',!cala);el('wc').classList.toggle('on',cala);}}
-async function waKopiuj(){try{await navigator.clipboard.writeText(el('wt').value);toast('Skopiowano treść');}catch(e){el('wt').select();toast('Zaznaczyłem treść, skopiuj ją ręcznie');}}
+function waTekst(cala){const x=S.wa;x.cala=cala;el('wt').value=(x.test?`[TEST: ${Rz(x.c,x.o).gosc}]\n\n`:'')+(cala?x.t:x.k);if(el('wk')){el('wk').classList.toggle('on',!cala);el('wc').classList.toggle('on',cala);}waEdycja(false);}
+function waEdycja(on){el('wt').hidden=el('wh').hidden=!on;el('wv').hidden=on;el('wb').textContent=on?'Gotowe':'Popraw';if(on)el('wt').focus();else el('wv').innerHTML=esc(el('wt').value).replace(/\*([^*\n]+)\*/g,'<b>$1</b>');}
+async function waKopiuj(){try{await navigator.clipboard.writeText(el('wt').value);toast('Skopiowano treść');}catch(e){waEdycja(true);el('wt').select();toast('Zaznaczyłem treść, skopiuj ją ręcznie');}}
 function waOtworz(a){
   const x=S.wa,g=el('wg').value.trim(),gn=numer(g),n=x.test?numer(el('wm').value):gn,blad=t=>{el('we').textContent=t;return false;};
-  if(x.test&&!n)return blad('Wpisz swój numer.');
+  if(x.test&&!n){el('wml').hidden=false;return blad('Wpisz swój numer do testów.');}
   if(g&&!gn||!x.test&&!gn)return blad('Wpisz numer gościa, zagraniczny z + i kierunkowym.');
   if((S.d.tryb!=='LIVE')!==x.test)return blad('Tryb się zmienił. Zamknij to okno i otwórz jeszcze raz.');
   el('we').textContent='';x.n='+'+n;
