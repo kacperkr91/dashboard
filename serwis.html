@@ -38,23 +38,24 @@
 <div id="a"></div>
 <script>
 'use strict';
-const T={pl:{t:'Kody do apartamentów',pin:'Twój PIN (8 cyfr)',ok:'Wejdź',q:'Szukaj apartamentu',ld:'Ładowanie…',zm:'nowy kod od',brak:'brak kodu',nic:'Nie znaleziono.',
-    ep:'Zły PIN albo został wyłączony. Napisz do biura.',eb:'Za dużo prób. Spróbuj za 10 minut.',en:'Brak połączenia. Spróbuj ponownie.',el:'Otwórz tę stronę z linku przypiętego w grupie.',wy:'Wyloguj',od:'Stan z godz.'},
-  uk:{t:'Коди до апартаментів',pin:'Ваш PIN (8 цифр)',ok:'Увійти',q:'Пошук апартаментів',ld:'Завантаження…',zm:'новий код з',brak:'немає коду',nic:'Не знайдено.',
-    ep:'Неправильний PIN або його вимкнено. Напишіть в офіс.',eb:'Забагато спроб. Спробуйте за 10 хвилин.',en:'Немає з’єднання. Спробуйте ще раз.',el:'Відкрийте цю сторінку за посиланням, закріпленим у групі.',wy:'Вийти',od:'Станом на'}};
+const T={pl:{t:'Kody do apartamentów',q:'Szukaj apartamentu',ld:'Ładowanie…',zm:'nowy kod od',brak:'brak kodu',nic:'Nie znaleziono.',
+    ep:'Ten link już nie działa. Poproś biuro o nowy.',en:'Brak połączenia. Spróbuj ponownie.',el:'Otwórz tę stronę z linku przypiętego w grupie.',od:'Stan z godz.'},
+  uk:{t:'Коди до апартаментів',q:'Пошук апартаментів',ld:'Завантаження…',zm:'новий код з',brak:'немає коду',nic:'Не знайдено.',
+    ep:'Це посилання вже не діє. Попросіть нове в офісі.',en:'Немає з’єднання. Спробуйте ще раз.',el:'Відкрийте цю сторінку за посиланням, закріпленим у групі.',od:'Станом на'}};
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||'';v===null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch(e){}return'';};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l');
 const $=i=>document.getElementById(i);
-const hs=location.hash.slice(1);if(/^AKfy[\w-]{30,120}$/.test(hs))ls('ks_id',hs);
-const id=()=>/^AKfy[\w-]{30,120}$/.test(hs)?hs:ls('ks_id');
-let pin=ls('ks_pin'),lang=ls('ks_lang')||(/^uk/.test(navigator.language)?'uk':'pl'),D=null,q='',err='',ld=false,otw=null,ts=0,nr=0;
+// Tajna część linku jest po znaku #, więc nie trafia do serwera strony ani do historii odwiedzin innych witryn.
+const WZ=/^(AKfy[\w-]{30,120})\.([0-9a-f]{64})$/,hs=decodeURIComponent(location.hash.slice(1));if(WZ.test(hs))ls('ks_link',hs);
+const link=(hs||ls('ks_link')).match(WZ);
+let lang=ls('ks_lang')||(/^uk/.test(navigator.language)?'uk':'pl'),D=null,q='',err='',ld=false,otw=null,ts=0,nr=0;
 async function pobierz(){
-  if(!pin||!id())return rys();const n=++nr;ld=true;err='';rys();
-  try{const r=await fetch(`https://script.google.com/macros/s/${id()}/exec`,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'kodySerwis',pin,lang}),credentials:'omit',cache:'no-store'});
+  if(!link)return rys();const n=++nr;ld=true;err='';rys();
+  try{const r=await fetch(`https://script.google.com/macros/s/${link[1]}/exec`,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'kodySerwis',t:link[2],lang}),credentials:'omit',cache:'no-store'});
     const d=await r.json();if(n!==nr)return;
-    if(d.error){D=null;if(d.error==='pin'){pin='';ls('ks_pin',null);err='ep';}else err=d.error==='blokada'?'eb':'en';}
-    else{D=d;ts=Date.now();ls('ks_pin',pin);D.apt.sort((a,b)=>a.nazwa.localeCompare(b.nazwa,'pl',{numeric:true}));}
+    if(d.error){D=null;err=d.error==='link'?'ep':'en';}
+    else{D=d;ts=Date.now();D.apt.sort((a,b)=>a.nazwa.localeCompare(b.nazwa,'pl',{numeric:true}));}
   }catch(e){if(n!==nr)return;err='en';}
   ld=false;rys();
 }
@@ -64,19 +65,17 @@ function lista(){const t=T[lang],l=D.apt.filter(a=>norm(a.nazwa).includes(norm(q
 function rys(){const t=T[lang];document.documentElement.lang=lang;document.title=t.t;
   const jez=`<span style="display:flex;gap:5px">${['pl','uk'].map(l=>`<button class="${l===lang?'on':''}" data-l="${l}">${l==='pl'?'PL':'UA'}</button>`).join('')}</span>`;
   const g=x=>`<header><div class="w"><div class="r"><h1>${t.t}</h1>${jez}</div>${x}</div></header>`;
-  if(!id())$('a').innerHTML=g('')+`<main class="w"><p>${t.el}</p></main>`;
-  else if(!pin)$('a').innerHTML=g('')+`<main class="w"><form class="c" style="padding:14px" id="f"><label for="p">${t.pin}</label><input id="p" inputmode="numeric" autocomplete="off" maxlength="12"><div id="e" role="alert">${err?t[err]:''}</div><button class="p">${t.ok}</button></form></main>`;
+  if(!link)$('a').innerHTML=g('')+`<main class="w"><p>${t.el}</p></main>`;
   else if(!D)$('a').innerHTML=g('')+`<main class="w"><p class="m" role="status">${ld?t.ld:t[err]||''}</p>${ld?'':`<button class="p" data-r="1">↻</button>`}</main>`;
-  else{$('a').innerHTML=g(`<input id="q" type="search" placeholder="${t.q}" aria-label="${t.q}" value="${esc(q)}">`)+`<main class="w">${err?`<p id="e">${t[err]}</p>`:''}<div id="l"></div><div class="r m"><span>${esc(D.kto)} · ${t.od} ${D.teraz.slice(11,16)}${ld?' · '+t.ld:''}</span><button class="m" style="border:0;background:none;text-decoration:underline;padding:8px" data-w="1">${t.wy}</button></div></main>`;lista();}
+  else{$('a').innerHTML=g(`<input id="q" type="search" placeholder="${t.q}" aria-label="${t.q}" value="${esc(q)}">`)+`<main class="w">${err?`<p id="e">${t[err]}</p>`:''}<div id="l"></div><div class="r m"><span>${t.od} ${D.teraz.slice(11,16)}${ld?' · '+t.ld:''}</span></div></main>`;lista();}
 }
-document.addEventListener('submit',e=>{e.preventDefault();const v=$('p').value.replace(/\D/g,'');if(v.length!==8){$('e').textContent=T[lang].pin;return;}pin=v;pobierz();});
 document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;lista();}});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if(d.l){lang=d.l;ls('ks_lang',lang);if(pin)pobierz();else rys();}
+  if(d.l){lang=d.l;ls('ks_lang',lang);pobierz();}
   else if(d.n!==undefined){otw=otw===d.n?null:d.n;lista();}
-  else if(d.r)pobierz();else if(d.w){pin='';D=null;err='';ls('ks_pin',null);rys();}});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&pin&&!ld&&Date.now()-ts>60000&&document.activeElement.id!=='q')pobierz();});
-pin?pobierz():rys();
+  else if(d.r)pobierz();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&link&&!ld&&Date.now()-ts>60000&&document.activeElement.id!=='q')pobierz();});
+pobierz();addEventListener('hashchange',()=>location.reload());
 </script>
 </body>
 </html>
