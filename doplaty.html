@@ -368,16 +368,23 @@ async function omWA(rez,apt){
   const close=()=>ov.remove();
   ov.querySelector('#waX').onclick=close;ov.onclick=e=>{if(e.target===ov)close();};
   const upd=()=>{const n=omPhoneNorm(inp.value,r&&r.kraj);if(n){go.href='https://wa.me/'+n+'?text='+encodeURIComponent(m.text);go.style.opacity=1;go.style.pointerEvents='auto';}else{go.removeAttribute('href');go.style.opacity=.4;go.style.pointerEvents='none';}};
-  inp.oninput=upd;go.onclick=()=>setTimeout(close,300);
+  inp.oninput=upd;go.onclick=()=>{omMark(rez,apt,!!(it&&it.sentAt));setTimeout(close,300);};
   try{const d=await call('phone',{rez});if(d&&d.phone){if(!inp.value.trim())inp.value=d.phone;info.textContent='Numer z Previo – sprawdź i otwórz.';}else info.textContent='Brak numeru w Previo – wpisz go z kierunkowym.';}
   catch(e){info.textContent='Nie udało się pobrać numeru – wpisz go ręcznie.';}
   upd();if(!inp.value)inp.focus();
 }
+async function omMark(rez,apt,rem){
+  const it=S.om.find(i=>i.rez===rez&&i.apt===apt);if(!it)return;
+  try{
+    if(rem){const d=await call('remind',{rez,apt});S.om=S.om.map(i=>(i.rez===rez&&i.apt===apt)?{...i,...d.item}:i);save();render();}
+    else if(!it.sentAt){await lSent('o:'+rez+'|'+apt,true);}
+  }catch(e){note(e.message);}
+}
 function omMsgSend(rez,apt,btn,rem){
   const m=omMsg(rez,apt,rem);if(!m)return;
-  const done=()=>{const t=btn.textContent;btn.textContent='Skopiowano';setTimeout(()=>btn.textContent=t,1200);};
+  const done=()=>{const t=btn.textContent;btn.textContent='Skopiowano';setTimeout(()=>btn.textContent=t,1200);omMark(rez,apt,rem);};
   const copy=()=>{if(navigator.clipboard)navigator.clipboard.writeText(m.text).then(done).catch(()=>prompt('Skopiuj:',m.text));else prompt('Skopiuj:',m.text);};
-  if(navigator.share&&/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent))navigator.share({title:m.subj,text:m.text}).catch(()=>{});else copy();
+  if(navigator.share&&/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent))navigator.share({title:m.subj,text:m.text}).then(()=>omMark(rez,apt,rem)).catch(()=>{});else copy();
 }
 function omEditOs(rez,apt){
   const it=S.om.find(i=>i.rez===rez&&i.apt===apt);const cur=it?(+it.osoby||1):1;
@@ -437,7 +444,7 @@ function renderOm(){
           :`<button class="btn" onclick="omEditOs(${a1},${a2})">✎ Osoby</button><button class="btn pri" onclick="omMsgSend(${a1},${a2},this)">Wiadomość ${omLangFor(r).toUpperCase()}</button>${it.sentAt?`<button class="btn" style="border-color:#b45309;color:#b45309" onclick="omMsgSend(${a1},${a2},this,true)">Przypomnij</button>`:''}<button class="btn" style="border-color:#16a34a;color:#15803d" onclick="omWA(${a1},${a2})">WhatsApp</button><button class="btn" onclick="lCopy(${ak},this)">Kopiuj link</button>${st==='todo'?`<button class="btn" onclick="lSent(${ak},true)">✓ Wysłano</button>`:`<button class="btn" onclick="lSent(${ak},false)">↺</button>`}${delBtn(key)}`;
         body=`<a class="url" href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.link)}</a>
           <div class="sub" style="margin-top:4px">${(+it.gcnt||0)>=Math.max(1,+it.osoby||1)?`Dane gości: ${+it.gcnt}/${+it.osoby||1} · ${esc(it.addr||'')}`:`<span style="color:#b45309">Dane gości: ${+it.gcnt||0}/${+it.osoby||1} – gość uzupełni je przez link</span>`}${it.nrPot?` · ${esc(it.nrPot)}`:''}</div>
-          ${it.status!=='PAID'?`<div class="sub" style="margin-top:2px">${(+it.opens||0)>0?`👁 otwarto ${fd(it.openedAt)} ${String(it.openedAt).slice(11,16)}${+it.opens>1?` · ${+it.opens}×`:''}`:'<span style="color:#94a3b8">👁 jeszcze nie otwierano</span>'}</div>`:''}
+          ${it.status!=='PAID'?`<div class="sub" style="margin-top:2px">${(+it.opens||0)>0?`👁 otwarto ${fd(it.openedAt)} ${String(it.openedAt).slice(11,16)}${+it.opens>1?` · ${+it.opens}×`:''}`:'<span style="color:#94a3b8">👁 jeszcze nie otwierano</span>'}${(+it.reminds||0)>0?` · 🔔 przypomniano ${fd(it.remindedAt)} ${String(it.remindedAt).slice(11,16)}${+it.reminds>1?` (${+it.reminds}×)`:''}`:''}</div>`:''}
           <div class="acts" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px"><span class="badge" style="background:${bg};color:${fg};align-self:center;margin-right:auto">${l}</span>${acts}</div>`;
       }
       return`<div class="card st-${st}"><div class="top"><div><div><span class="apt">${esc(r.apt)}</span> · ${esc(r.gosc||'—')}</div>
