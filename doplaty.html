@@ -369,7 +369,7 @@ async function omWA(rez,apt){
   ov.querySelector('#waX').onclick=close;ov.onclick=e=>{if(e.target===ov)close();};
   const upd=()=>{const n=omPhoneNorm(inp.value,r&&r.kraj);if(n){go.href='https://wa.me/'+n+'?text='+encodeURIComponent(m.text);go.style.opacity=1;go.style.pointerEvents='auto';}else{go.removeAttribute('href');go.style.opacity=.4;go.style.pointerEvents='none';}};
   inp.oninput=upd;go.onclick=()=>setTimeout(close,300);
-  try{const d=await call('phone',{rez});if(d&&d.phone){inp.value=d.phone;info.textContent='Numer z Previo – sprawdź i otwórz.';}else info.textContent='Brak numeru w Previo – wpisz go z kierunkowym.';}
+  try{const d=await call('phone',{rez});if(d&&d.phone){if(!inp.value.trim())inp.value=d.phone;info.textContent='Numer z Previo – sprawdź i otwórz.';}else info.textContent='Brak numeru w Previo – wpisz go z kierunkowym.';}
   catch(e){info.textContent='Nie udało się pobrać numeru – wpisz go ręcznie.';}
   upd();if(!inp.value)inp.focus();
 }
