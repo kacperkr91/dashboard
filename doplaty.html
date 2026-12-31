@@ -349,7 +349,17 @@ function omMsg(rez,apt,rem){
   lines.push(T.law+(r.od<OM_START?' '+T.part:''),'',T.sum(n,o,k),'',T.data(during),'',it.link+(it.link.includes('?')?'&':'?')+'l='+({ua:'uk'}[L1]||L1),'',T.bye,omSig(r.apt));
   return{subj:`${T.subj} – ${r.voucher||r.resId}`,text:lines.join('\n'),during};
 }
-function omWA(rez,apt){const it=S.om.find(i=>i.rez===rez&&i.apt===apt);const m=omMsg(rez,apt,!!(it&&it.sentAt));if(!m)return;window.open('https://wa.me/?text='+encodeURIComponent(m.text),'_blank');}
+function omPhoneNorm(p,kraj){let d=String(p||'').replace(/[^\d+]/g,'');if(d.startsWith('+'))d=d.slice(1);else if(d.startsWith('00'))d=d.slice(2);else if(d.length===9&&/^(PL|POL)?$/i.test(String(kraj||'')))d='48'+d;d=d.replace(/\D/g,'');return d.length>=8?d:'';}
+async function omWA(rez,apt){
+  const it=S.om.find(i=>i.rez===rez&&i.apt===apt);const m=omMsg(rez,apt,!!(it&&it.sentAt));if(!m)return;
+  const w=window.open('','_blank');
+  const r=findRow(rez,apt);let ph='';
+  try{const d=await call('phone',{rez});ph=omPhoneNorm(d&&d.phone,r&&r.kraj);}catch(e){}
+  if(!ph){const v=prompt('Brak numeru gościa w Previo. Wpisz numer z kierunkowym (np. +48 600 123 456):','+');ph=omPhoneNorm(v,'');
+    if(!ph){if(w)w.close();if(v!==null)note('Nieprawidłowy numer telefonu.');return;}}
+  const url='https://wa.me/'+ph+'?text='+encodeURIComponent(m.text);
+  if(w)w.location.href=url;else location.href=url;
+}
 function omMsgSend(rez,apt,btn,rem){
   const m=omMsg(rez,apt,rem);if(!m)return;
   const done=()=>{const t=btn.textContent;btn.textContent='Skopiowano';setTimeout(()=>btn.textContent=t,1200);};
