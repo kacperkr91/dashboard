@@ -101,7 +101,7 @@ async function call(action,p={}){
 }
 // Ostatnia lista w pamięci przeglądarki (bez kodów do drzwi), żeby aplikacja otwierała się od razu.
 const PAM='wd_cache_v1';
-function zapamietaj(){try{localStorage.setItem(PAM,JSON.stringify({ts:Date.now(),d:{...S.d,log:S.d.log.slice(0,60),apt:S.d.apt.map(a=>({...a,kod:''}))}}));}catch(e){}}
+function zapamietaj(){try{localStorage.setItem(PAM,JSON.stringify({ts:Date.now(),d:{...S.d,log:S.d.log.slice(0,60),apt:S.d.apt.map(a=>({...a,kod:'',info:''}))}}));}catch(e){}}
 function przypomnij(){try{const c=JSON.parse(localStorage.getItem(PAM)||'null');if(c&&c.d&&Date.now()-c.ts<12*36e5){S.d=c.d;S.swieze=false;}}catch(e){}}
 const odcisk=d=>JSON.stringify([d.tryb,d.teraz.slice(0,10),d.nadawcaOk,d.ust,d.apt,d.kamp,d.rez,d.log,d.blad]);
 async function boot(cicho){
@@ -353,7 +353,7 @@ function vHist(){const q=norm(S.hq.trim()),l=S.d.log.filter(x=>!q||norm(`${x.gos
   ${l.length?`<div class="card" style="padding:0 12px">${l.map((x,i)=>`<div style="padding:9px 0;${i?'border-top:1px solid #e2e8f0':''}"><div class="row sp"><span><b>${esc(x.apt)}</b> · ${esc(x.gosc)}</span><span class="row">${jestTest(x)&&x.status==='WYSŁANO'?'<span class="badge" style="background:#fef3c7;color:#92400e">Test, tylko do Ciebie</span>':badge(x.status)}<span class="sub">${dt(x.czas)}</span></span></div><div class="sub" style="word-break:break-word">${esc(x.kampania)} · ${esc(x.lang.toUpperCase())} · ${esc(x.nr)} · ${jestTest(x)?'gość nic nie dostał':'do gościa: '+esc(x.email)}${x.info&&!jestTest(x)?' · '+esc(x.info):''}</div></div>`).join('')}</div>`:'<div class="empty">Jeszcze nic nie wysłano.</div>'}`;}
 
 /* ── Ustawienia ── */
-function vUst(){const u=S.d.ust;if(!S.swieze)return'<div class="empty">Ładowanie…</div>';S.ustOk=true;
+function vUst(){const u=S.d.ust;if(!S.swieze)return'<div class="empty">Ładowanie…</div>';S.ustOk=true;setTimeout(()=>{notatka();serwis();},0);
   return`<div class="card"><b>Tryb</b><div class="row" style="margin:8px 0">${[['STOP','Stop'],['TEST','Test'],['LIVE','Na żywo']].map(([v,n])=>`<button class="btn ${S.d.tryb===v?'on':''}" onclick="oknoTryb('${v}')">${n}</button>`).join('')}</div>
     <div class="sub">Test: wszystkie wiadomości przychodzą na Twój adres, o tych samych porach co na żywo. Limit Gmaila na dziś: zostało ${S.d.limit}.</div></div>
   <div class="card"><label>Nadawca (e-mail)<input class="in" id="uN" value="${esc(u.NADAWCA)}"></label>${S.d.nadawcaOk?'':'<div class="warn">Gmail nie ma jeszcze zgody na ten adres. Dodaj go: Gmail → Ustawienia → Konta → Wyślij pocztę jako.</div>'}
@@ -363,9 +363,28 @@ function vUst(){const u=S.d.ust;if(!S.swieze)return'<div class="empty">Ładowani
     <label>Adres do alertów<input class="in" id="uA" type="email" placeholder="puste = konto skryptu" value="${esc(u.ALERT_EMAIL)}"></label>
     <label>Język wiadomości<select class="in" id="uJ"><option value="kraj">wg kraju gościa</option><option value="previo" ${u.JEZYK==='previo'?'selected':''}>wg języka w Previo</option></select></label>
     <button class="btn pri" onclick="ustaw()">Zapisz</button></div>
-  <div class="card"><b>Kody do apartamentów</b><p class="sub">Potrzebne tylko tam, gdzie w treści jest pole <code>{{kod}}</code>.</p>
+  <div class="card"><b>Kody do apartamentów</b><p class="sub">Trafiają do wiadomości w miejsce pola <code>{{kod}}</code> i na stronę dla serwisu.</p>
     <div class="g2">${S.d.apt.slice().sort((a,b)=>natural(a.nazwa,b.nazwa)).map(a=>`<label>${esc(a.nazwa)}<input class="in kod" data-o="${esc(a.obkId)}" value="${esc(a.kod)}" autocomplete="off"></label>`).join('')}</div><button class="btn pri" onclick="ustawKody()">Zapisz kody</button></div>
+  <div class="card"><b>Kody dla serwisu</b><p class="sub">Osobna strona tylko z kodami i wejściem do apartamentów. Link przypnij w grupie, a PIN wyślij każdej osobie prywatnie.</p>
+    <div class="row" style="margin-bottom:10px"><button class="btn" onclick="kopiuj(linkSerwis(),'Skopiowano link')">Kopiuj link</button><a class="btn" href="${esc(linkSerwis())}" target="_blank" rel="noopener">Otwórz</a></div>
+    <div id="serwis"></div>
+    <label style="margin-top:12px">Notatka dla serwisu do apartamentu<select class="in" id="sa" onchange="notatka()">${S.d.apt.slice().sort((a,b)=>natural(a.nazwa,b.nazwa)).map(a=>`<option value="${esc(a.obkId)}">${esc(a.nazwa)}${a.info?' ✎':''}</option>`).join('')}</select><textarea id="si" class="in" rows="3" placeholder="np. adres, kod do bramy, gdzie jest skrytka"></textarea></label><button class="btn" onclick="zapiszNotatke()">Zapisz notatkę</button></div>
   <button class="btn" onclick="act('Pobieram…',()=>call('odswiez'),'Pobrano z Previo')">Pobierz teraz z Previo</button> <button class="btn" onclick="rozlacz()">Zmień URL lub klucz</button>`;}
+/* Strona dla serwisu: osoby i PIN-y */
+const linkSerwis=()=>new URL('serwis.html',location.href).href.replace(/[?#].*/,'')+'#'+((ls('wd_url').match(/\/s\/([^/]+)\/exec/)||[])[1]||'');
+async function kopiuj(t,ok){try{await navigator.clipboard.writeText(t);toast(ok);}catch(e){S.mod={h:`<p>Skopiuj ręcznie:</p><textarea class="in" rows="5" readonly>${esc(t)}</textarea><button class="btn" onclick="zamknij()">Zamknij</button>`};modal();}}
+async function serwis(){const b=el('serwis');if(!b)return;if(S.sl)rysSerwis();else b.innerHTML='<p class="sub">Ładowanie…</p>';
+  try{S.sl=(await call('serwis')).osoby;rysSerwis();}catch(e){if(!S.sl&&el('serwis'))el('serwis').innerHTML=`<p class="sub">${esc(e.message)}</p>`;}}
+function rysSerwis(){const b=el('serwis');if(!b||el('so')&&el('so').value)return;
+  b.innerHTML=S.sl.map(o=>`<div class="row sp" style="padding:8px 0;border-top:1px solid #e2e8f0"><span><b>${esc(o.nazwa)}</b><br><span class="sub">${o.wl?(o.ostatnio?'ostatnio '+dt(o.ostatnio):'jeszcze nie wchodził(a)'):'dostęp wyłączony'}</span></span><span class="row"><button class="btn s" onclick="serwisPin(${A({id:o.id})})">Nowy PIN</button>${o.wl?`<button class="btn s del" onclick="serwisOff(${A(o.id,false)})">Wyłącz</button>`:`<button class="btn s del" onclick="serwisOff(${A(o.id,true)})">Usuń</button>`}</span></div>`).join('')
+    +'<div class="row" style="flex-wrap:nowrap;margin-top:8px"><input id="so" class="in" style="margin:0" placeholder="Imię osoby z serwisu" aria-label="Imię osoby z serwisu"><button class="btn pri" onclick="serwisPin({nazwa:el(\'so\').value})">Dodaj</button></div>';}
+async function serwisPin(p){if(!p.id&&!p.nazwa.trim())return toast('Podaj imię');if(S.pinTrwa)return;S.pinTrwa=true;toast('Tworzę PIN…');
+  try{const d=await call('serwisPin',p),t=`Kody do apartamentów: ${linkSerwis()}\nTwój PIN: ${d.pin}`;if(el('so'))el('so').value='';
+    S.mod={h:`<b>PIN dla: ${esc(d.nazwa)}</b><p style="font-size:28px;font-weight:700;letter-spacing:2px;margin:8px 0">${d.pin.slice(0,4)} ${d.pin.slice(4)}</p><p class="sub">Zobaczysz go tylko teraz. Wyślij go tej osobie prywatnie, nie w grupie.${p.id?' Poprzedni PIN już nie działa.':''}</p><div class="row" style="justify-content:flex-end"><button class="btn" onclick="zamknij()">Zamknij</button><button class="btn pri" id="kp">Kopiuj wiadomość z linkiem i PIN-em</button></div>`};modal();
+    el('kp').onclick=()=>kopiuj(t,'Skopiowano');toast('PIN gotowy');serwis();}catch(e){toast('Nie udało się: '+e.message);}S.pinTrwa=false;}
+async function serwisOff(id,usun){try{await call('serwisWylacz',{id,usun});toast(usun?'Usunięto':'Wyłączono, ten PIN już nie działa');serwis();}catch(e){toast('Nie udało się: '+e.message);}}
+function notatka(){const a=el('sa')&&S.d.apt.find(a=>a.obkId===el('sa').value);if(a)el('si').value=a.info||'';}
+async function zapiszNotatke(){const o=el('sa').value,info=el('si').value.trim();try{S.wer++;await call('ustaw',{apt:[{obkId:o,info}]});const a=S.d.apt.find(a=>a.obkId===o);a.info=info;S.wer++;toast('Zapisano notatkę');}catch(e){toast('Nie udało się: '+e.message);}}
 function ustaw(){const v=i=>document.getElementById(i).value;const ust={NADAWCA:v('uN'),NAZWA:v('uZ'),TEST_EMAIL:v('uT'),ALERT_EMAIL:v('uA'),JEZYK:v('uJ'),TEST_TEL:v('uW')};act('Zapisuję…',async()=>{await call('ustaw',{ust});Object.assign(S.d.ust,ust);},'Zapisano');}
 function ustawKody(){const apt=[...document.querySelectorAll('.kod')].map(e=>({obkId:e.dataset.o,kod:e.value}));act('Zapisuję…',async()=>{await call('ustaw',{apt});apt.forEach(x=>{const a=S.d.apt.find(a=>a.obkId===x.obkId);if(a)a.kod=x.kod.trim();});},'Zapisano kody');}
 function oknoTryb(t){if(t===S.d.tryb)return;const on=S.d.kamp.filter(k=>k.wl).length;
