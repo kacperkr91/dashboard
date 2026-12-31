@@ -174,7 +174,7 @@ function vDzis(){
     h+=`<div class="card ${r.w.some(x=>ZLE.includes(x.st))?'bad':''}" style="border-left:5px solid ${kc[1]}"><div class="row sp" style="flex-wrap:nowrap;align-items:flex-start"><div><b>${esc(r.apt)}</b> · ${esc(r.gosc||'—')}</div><span class="badge" style="background:${kc[0]};color:${kc[1]}">${esc(r.kanal)}</span></div>
       <div class="sub">${esc(r.nr)} · ${dz(r.od)} → ${dz(r.do)}${r.created.slice(0,10)===r.od.slice(0,10)?' · <b style="color:#c2410c">dziś na dziś</b>':''}</div>
       <div class="sub" style="word-break:break-all">${esc(r.emaile||(air?'Kod idzie z szablonu w Airbnb':'brak e-maila'))}</div>
-      ${w||(r.kanal==='Airbnb'?'':'<div class="msg sub">Żadna kampania nie obejmuje tej rezerwacji.</div>')}</div>`;
+      ${w||(r.kanal==='Airbnb'?waAirbnb(r):'<div class="msg sub">Żadna kampania nie obejmuje tej rezerwacji.</div>')}</div>`;
   });
   return`<input id="q" class="in" style="margin:0 0 8px" type="search" placeholder="Szukaj: gość, nr rezerwacji, apartament" value="${esc(S.q)}" oninput="szukaj('q',this.value)">
     <div class="dni"><button class="btn ${!q&&S.f==='day'&&dzien===dz0?'on':''}" onclick="idzDzien('')">Dziś <b>${ile(dz0)}</b></button><button class="btn ${!q&&S.f==='day'&&dzien===jutro?'on':''}" onclick="idzDzien('${jutro}')">Jutro <b>${ile(jutro)}</b></button>
@@ -244,6 +244,11 @@ function krotka(t){const c=t.split(/\n(?=\*?\p{Extended_Pictographic})/u),w=c.sl
   return w.some(x=>/^\*?📍/u.test(x))&&w.some(x=>/^\*?🔑/u.test(x))?[c[0].split('\n')[0].trim(),...w,S.d.ust.NAZWA].join('\n\n'):'';}
 function numer(v){const s=String(v||'').trim(),d=s.replace(/\D/g,''),n=s.startsWith('+')?d:d.startsWith('00')?d.slice(2):d.length===9?'48'+d:d;return/^[1-9]\d{9,14}$/.test(n)?n:'';}
 const el=i=>document.getElementById(i);
+// Airbnb nie jest w kampaniach (kod idzie z szablonu Airbnb), więc do WhatsAppa bierzemy treść kodu tego samego apartamentu.
+function waAirbnb(r){const k=S.d.kamp.find(k=>k.typ==='ARRIVAL'&&!k.dni&&k.pokoje.includes(r.obkId));if(!k)return'';
+  const l=S.d.log.find(x=>x.status==='WHATSAPP'&&x.comId===r.comId&&x.kampId===k.id);
+  return`<div class="msg row sp"><span class="sub">${l?`WhatsApp: ${jestTest(l)?'test do Ciebie':'wysłano'} ${dt(l.czas)}`:''}</span><button class="btn s" onclick="whats(${A(k.id,r.comId,r.obkId)})">WhatsApp</button></div>`;}
+const GDZIE={'Airbnb':'Numer znajdziesz w Airbnb, w szczegółach rezerwacji.','Booking.com':'Numer znajdziesz w extranecie albo w aplikacji Pulse.'};
 async function whats(id,c,o,lang){
   if(!S.swieze)return toast('Chwila, pobieram aktualny stan…');
   const r=Rz(c,o),st=S.wa&&S.wa.id===id&&S.wa.c===c&&lang?S.wa:null,g=st?el('wg').value:r.telefon,m=st&&el('wm')?el('wm').value:S.d.ust.TEST_TEL;
@@ -253,7 +258,7 @@ async function whats(id,c,o,lang){
     x.lang=d.lang;x.t=naWa(d.html);x.k=krotka(x.t);if(!x.k)x.cala=true;
     S.mod={h:`<div class="row sp"><b>WhatsApp: ${esc(K(id).nazwa)}</b><button class="btn s" onclick="zamknij()">Zamknij</button></div><div class="sub" style="margin:4px 0 8px">${esc(r.apt)} · ${esc(r.gosc)} · ${esc(r.kanal)}</div>
       ${x.test?`<div class="warn">Tryb testowy: wiadomość otworzy się do Ciebie${numer(x.m)?` (+${numer(x.m)}). <button class="btn s" onclick="el('wml').hidden=false;this.hidden=true;el('wm').focus()">Zmień</button>`:', nie do gościa.'}</div><label id="wml" ${numer(x.m)?'hidden':''}>Twój numer do testów (zapytam tylko raz)<input id="wm" class="in" type="tel" autocomplete="off" placeholder="600 700 800"></label>`:''}
-      <label>Numer gościa${x.test?' (teraz tylko się zapisze)':''}<input id="wg" class="in" type="tel" autocomplete="off" placeholder="600 700 800, zagraniczny z +"></label>
+      <label>Numer gościa${x.test?' (teraz tylko się zapisze)':''}<input id="wg" class="in" type="tel" autocomplete="off" placeholder="600 700 800, zagraniczny z +">${!numer(x.g)&&GDZIE[r.kanal]?`<span class="sub">${GDZIE[r.kanal]}</span>`:''}</label>
       <div class="row" style="margin-bottom:6px">${Object.keys(LANG).map(l=>`<button class="btn s ${l===d.lang?'on':''}" onclick="whats(${A(id,c,o,l)})">${LANG[l]}</button>`).join('')}</div>
       ${x.k?'<div class="row" style="margin-bottom:8px"><button id="wk" class="btn s" onclick="waTekst(false)">Adres i kody</button><button id="wc" class="btn s" onclick="waTekst(true)">Cała wiadomość</button></div>':''}
       <div id="wv" class="wt" tabindex="0" aria-label="Treść wiadomości"></div><textarea id="wt" class="wt" hidden aria-label="Popraw treść"></textarea><div id="wh" class="sub" hidden>Tekst między gwiazdkami WhatsApp pogrubi. Gość gwiazdek nie zobaczy.</div>
