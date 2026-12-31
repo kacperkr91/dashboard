@@ -188,7 +188,7 @@ async function podglad(id,c,o,lang){
   S.mod={h:'<div class="empty">Ładowanie…</div>'};modal();
   try{const d=await call('podglad',{id,comId:c,obkId:o,lang});
     S.mod={h:`<div class="row sp"><b>${esc(d.temat)}</b><button class="btn s" onclick="zamknij()">Zamknij</button></div><div class="sub" style="margin:4px 0 8px;word-break:break-all">Do: ${esc(d.emaile||'brak e-maila')}</div>
-      <div class="row" style="margin-bottom:8px">${Object.keys(LANG).map(l=>`<button class="btn s ${l===d.lang?'on':''}" onclick="podglad(${A(id,c,o,l)})">${LANG[l]}</button>`).join('')}</div>${ramka(d.html)}
+      <div class="row" style="margin-bottom:8px">${Object.keys(LANG).map(l=>`<button class="btn s ${l===d.lang?'on':''}" onclick="podglad(${A(id,c,o,l)})">${LANG[l]}</button>`).join('')}</div>${d.czat?'<div class="sub" style="margin-bottom:6px">Tak zobaczy to gość w czacie Bookingu (czat nie pokazuje pogrubień).</div>':''}${ramka(d.czat?d.czat.replace('text-align:center','text-align:left').replace(/<\/?b>/g,''):d.html)}
       <div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn" onclick="wyslij(${A(id,c,o,d.lang,true,false)})">Wyślij test do mnie</button></div>`};
   }catch(e){S.mod={h:`<p>${esc(e.message)}</p><button class="btn" onclick="zamknij()">Zamknij</button>`};}
   modal();
