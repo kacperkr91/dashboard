@@ -365,11 +365,11 @@ function vUst(){const u=S.d.ust;if(!S.swieze)return'<div class="empty">Ładowani
     <button class="btn pri" onclick="ustaw()">Zapisz</button></div>
   <div class="card"><b>Kody do apartamentów</b><p class="sub">Trafiają do wiadomości w miejsce pola <code>{{kod}}</code> i na stronę dla serwisu.</p>
     <div class="g2">${S.d.apt.slice().sort((a,b)=>natural(a.nazwa,b.nazwa)).map(a=>`<label>${esc(a.nazwa)}<input class="in kod" data-o="${esc(a.obkId)}" value="${esc(a.kod)}" autocomplete="off"></label>`).join('')}</div><button class="btn pri" onclick="ustawKody()">Zapisz kody</button></div>
-  <div class="card"><b>Kody dla serwisu</b><p class="sub">Osobna strona tylko z kodami i wejściem do apartamentów. Kto ma link, ten widzi kody, więc wysyłaj go tylko serwisowi.</p>
+  <div class="card"><b>Kody dla serwisu</b><p class="sub">Osobna strona: apartament i kod do drzwi. Kto ma link, ten widzi kody, więc wysyłaj go tylko serwisowi.</p>
     <div id="serwis"></div>
     <div class="sub" style="margin-top:12px">Które apartamenty widzi serwis (kliknij, żeby ukryć lub pokazać)</div>
     <div class="rooms" id="su"></div>
-    <label style="margin-top:12px">Notatka dla serwisu do apartamentu<select class="in" id="sa" onchange="notatka()">${S.d.apt.slice().sort((a,b)=>natural(a.nazwa,b.nazwa)).map(a=>`<option value="${esc(a.obkId)}">${esc(a.nazwa)}${a.info?' ✎':''}</option>`).join('')}</select><textarea id="si" class="in" rows="3" placeholder="np. adres, kod do bramy, gdzie jest skrytka"></textarea></label><button class="btn" onclick="zapiszNotatke()">Zapisz notatkę</button></div>
+    <label style="margin-top:12px">Krótka notatka pod nazwą apartamentu (niekonieczna)<select class="in" id="sa" onchange="notatka()">${S.d.apt.slice().sort((a,b)=>natural(a.nazwa,b.nazwa)).map(a=>`<option value="${esc(a.obkId)}">${esc(a.nazwa)}${a.info?' ✎':''}</option>`).join('')}</select><textarea id="si" class="in" rows="3" placeholder="np. gdzie jest skrytka"></textarea></label><button class="btn" onclick="zapiszNotatke()">Zapisz notatkę</button></div>
   <button class="btn" onclick="act('Pobieram…',()=>call('odswiez'),'Pobrano z Previo')">Pobierz teraz z Previo</button> <button class="btn" onclick="rozlacz()">Zmień URL lub klucz</button>`;}
 /* Strona dla serwisu: jeden tajny link i lista widocznych apartamentów */
 const linkSerwis=()=>S.sl?new URL('serwis.html',location.href).href.replace(/[?#].*/,'')+'#'+((ls('wd_url').match(/\/s\/([^/]+)\/exec/)||[])[1]||'')+'.'+S.sl:'';

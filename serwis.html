@@ -6,9 +6,9 @@
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <title>Kody dla serwisu</title>
-<meta name="description" content="Aktualne kody, adresy i wejścia. Tylko dla serwisu OTV.">
+<meta name="description" content="Aktualne kody do drzwi. Tylko dla serwisu OTV.">
 <meta property="og:title" content="Kody do apartamentów">
-<meta property="og:description" content="Aktualne kody, adresy i wejścia. Tylko dla serwisu OTV.">
+<meta property="og:description" content="Aktualne kody do drzwi. Tylko dla serwisu OTV.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://kacperkr91.github.io/dashboard/icon-wd-512.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-wd-192.png">
@@ -28,11 +28,9 @@
   input{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#0f172a;font-size:17px}
   header input{margin-top:9px}
   main{padding:10px 10px calc(30px + env(safe-area-inset-bottom))}
-  .c{background:#fff;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:8px}
-  .c>button{width:100%;border:0;background:none;text-align:left;padding:13px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer}
+  .c{background:#fff;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:8px;padding:13px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;overflow-wrap:anywhere}
   .k{font-size:21px;font-weight:700;white-space:nowrap}
   .n{display:inline-block;background:#fef3c7;color:#92400e;font-size:13px;font-weight:700;border-radius:8px;padding:2px 7px;margin-top:2px}
-  .s{border-top:1px solid #e2e8f0;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
   .m{color:#475569;font-size:14px}
   .p{background:#1e3a5f;color:#fff;border:0;border-radius:10px;padding:12px;width:100%;font-weight:600;margin-top:10px}
   #e{color:#b91c1c;min-height:24px;margin-top:8px}
@@ -54,10 +52,10 @@ const $=i=>document.getElementById(i);
 // Tajna część linku jest po znaku #, więc nie trafia do serwera strony ani do historii odwiedzin innych witryn.
 const WZ=/^(AKfy[\w-]{30,120})\.([0-9a-f]{64})$/,hs=decodeURIComponent(location.hash.slice(1));if(WZ.test(hs))ls('ks_link',hs);
 const link=(hs||ls('ks_link')).match(WZ);
-let lang=ls('ks_lang')||(/^uk/.test(navigator.language)?'uk':'pl'),D=null,q='',err='',ld=false,otw=null,ts=0,nr=0;
+let lang=ls('ks_lang')||(/^uk/.test(navigator.language)?'uk':'pl'),D=null,q='',err='',ld=false,ts=0,nr=0;
 async function pobierz(){
   if(!link)return rys();const n=++nr;ld=true;err='';rys();
-  try{const r=await fetch(`https://script.google.com/macros/s/${link[1]}/exec`,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'kodySerwis',t:link[2],lang}),credentials:'omit',cache:'no-store'});
+  try{const r=await fetch(`https://script.google.com/macros/s/${link[1]}/exec`,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'kodySerwis',t:link[2]}),credentials:'omit',cache:'no-store'});
     const d=await r.json();if(n!==nr)return;
     if(d.error){D=null;err=d.error==='link'?'ep':'en';}
     else{D=d;ts=Date.now();D.apt.sort((a,b)=>a.nazwa.localeCompare(b.nazwa,'pl',{numeric:true}));}
@@ -65,8 +63,8 @@ async function pobierz(){
   ld=false;rys();
 }
 function lista(){const t=T[lang],l=D.apt.filter(a=>norm(a.nazwa).includes(norm(q.trim())));
-  $('l').innerHTML=l.map(a=>{const nowy=a.zmiana&&Date.parse(D.teraz)-Date.parse(a.zmiana)<14*864e5,o=otw===a.nazwa;
-    return`<div class="c"><button aria-expanded="${o}" data-n="${esc(a.nazwa)}"><span><b>${esc(a.nazwa)}</b>${nowy?`<br><span class="n">${t.zm} ${a.zmiana.slice(8,10)}.${a.zmiana.slice(5,7)}</span>`:''}</span><span class="${a.kod?'k':'m'}">${esc(a.kod||t.brak)}</span></button>${o?(a.info?`<div class="s"><b>${esc(a.info)}</b></div>`:'')+a.s.map(s=>`<div class="s">${esc(s).replace(/https?:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`)}</div>`).join(''):''}</div>`;}).join('')||`<p class="m">${t.nic}</p>`;}
+  $('l').innerHTML=l.map(a=>{const nowy=a.zmiana&&Date.parse(D.teraz)-Date.parse(a.zmiana)<14*864e5;
+    return`<div class="c"><span><b>${esc(a.nazwa)}</b>${nowy?`<br><span class="n">${t.zm} ${a.zmiana.slice(8,10)}.${a.zmiana.slice(5,7)}</span>`:''}${a.info?`<br><span class="m">${esc(a.info)}</span>`:''}</span><span class="${a.kod?'k':'m'}">${esc(a.kod||t.brak)}</span></div>`;}).join('')||`<p class="m">${t.nic}</p>`;}
 function rys(){const t=T[lang];document.documentElement.lang=lang;document.title=t.t;
   const jez=`<span style="display:flex;gap:5px">${['pl','uk'].map(l=>`<button class="${l===lang?'on':''}" data-l="${l}">${l==='pl'?'PL':'UA'}</button>`).join('')}</span>`;
   const g=x=>`<header><div class="w"><div class="r"><h1>${t.t}</h1>${jez}</div>${x}</div></header>`;
@@ -76,8 +74,7 @@ function rys(){const t=T[lang];document.documentElement.lang=lang;document.title
 }
 document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;lista();}});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if(d.l){lang=d.l;ls('ks_lang',lang);pobierz();}
-  else if(d.n!==undefined){otw=otw===d.n?null:d.n;lista();}
+  if(d.l){lang=d.l;ls('ks_lang',lang);rys();}
   else if(d.r)pobierz();});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&link&&!ld&&Date.now()-ts>60000&&document.activeElement.id!=='q')pobierz();});
 pobierz();addEventListener('hashchange',()=>location.reload());
