@@ -72,6 +72,14 @@ const LS_DATA='dp_app_cache_v1';
 const pad=n=>String(n).padStart(2,'0');
 const dk=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const fd=k=>{const m=String(k||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${m[3]}.${m[2]}`:k;};
+const BK_HOTEL=[[/^L25/i,'16659749'],[/Szczepa/i,'14913110'],[/^Wawel II/i,'10808380'],[/^Wawel/i,'9344019'],[/^Bronowicka/i,'6090213'],[/^Stawowa/i,'2325984'],[/./,'5830998']];
+function otaUrl(r){if(!r||!r.voucher)return'';const v=String(r.voucher).trim();
+  if(/booking/i.test(r.kanal)&&/^\d{6,}$/.test(v)){const h=BK_HOTEL.find(([re])=>re.test(r.apt))[1];return`https://admin.booking.com/hotel/hoteladmin/extranet_ng/manage/booking.html?res_id=${v}&hotel_id=${h}&lang=pl`;}
+  if(/airbnb/i.test(r.kanal)&&/^HM[A-Z0-9]{6,}$/i.test(v))return`https://www.airbnb.com/hosting/reservations/details/${v.toUpperCase()}`;
+  return'';}
+function openRes(el,e,resId){if(e)e.stopPropagation();const r=rows().find(x=>x.resId===resId);const u=otaUrl(r);
+  const t=el.dataset.t;if(navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});
+  if(u)window.open(u,'_blank');else cpT(el,null);}
 function cpT(el,e){if(e)e.stopPropagation();const t=el.dataset.t||el.textContent;const ok=()=>{el.classList.add('cpd');setTimeout(()=>el.classList.remove('cpd'),1000);};
   if(navigator.clipboard)navigator.clipboard.writeText(t).then(ok).catch(()=>prompt('Skopiuj:',t));else prompt('Skopiuj:',t);}
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -524,7 +532,7 @@ function renderOm(){
           <div class="acts" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px"><span class="badge" style="background:${bg};color:${fg};align-self:center;margin-right:auto">${l}</span>${acts}</div>`;
       }
       return`<div class="card st-${st}"><div class="top"><div><div><span class="apt">${esc(r.apt)}</span> · ${r.gosc?`<span class="cp" data-t="${esc(r.gosc)}" onclick="cpT(this,event)">${esc(r.gosc)}</span>`:'—'}</div>
-        <div class="sub">${r.od<today&&today<=r.do?'<b style="color:#0f766e">w trakcie pobytu</b> · ':''}${r.kraj?esc(r.kraj)+' · ':''}${esc(r.kanal)} · <span class="cp" data-t="${esc(r.voucher||r.resId)}" onclick="cpT(this,event)">${esc(r.voucher||r.resId)}</span> · ${fd(r.od)} → ${fd(r.do)} · ${noce} noc${noce===1?'':noce<5?'e':'y'} płatne · ${os} os.</div></div>
+        <div class="sub">${r.od<today&&today<=r.do?'<b style="color:#0f766e">w trakcie pobytu</b> · ':''}${r.kraj?esc(r.kraj)+' · ':''}${esc(r.kanal)} · <span class="cp" style="${otaUrl(r)?'color:#0369a1;border-bottom-color:#0369a1':''}" data-t="${esc(r.voucher||r.resId)}" onclick="openRes(this,event,${esc(JSON.stringify(r.resId))})">${esc(r.voucher||r.resId)}${otaUrl(r)?' ↗':''}</span> · ${fd(r.od)} → ${fd(r.do)} · ${noce} noc${noce===1?'':noce<5?'e':'y'} płatne · ${os} os.</div></div>
         <b style="white-space:nowrap">${kw.toFixed(2).replace('.',',')} zł</b></div>${body}</div>`;
     }).join('');
     return`<div class="info" style="margin-top:12px"><b>${dn(day)} ${fd(day)}</b><span>opłacone ${byDay[day].filter(p=>p.st==='paid').length}/${byDay[day].length}</span></div>${cards}`;
@@ -590,7 +598,7 @@ function render(){
     const sts=its.map(it=>status(it)[3]);
     const cst=!sts.length?'none':sts.includes('failed')?'failed':sts.includes('todo')?'todo':sts.includes('sent')?'sent':'paid';
     return`<div class="card st-${cst}"><div class="top"><div><div><span class="apt">${esc(r.apt)}</span> · ${r.gosc?`<span class="cp" data-t="${esc(r.gosc)}" onclick="cpT(this,event)">${esc(r.gosc)}</span>`:'—'}</div>
-      <div class="sub">${esc(r.kanal)} · <span class="cp" data-t="${esc(r.voucher||r.resId)}" onclick="cpT(this,event)">${esc(r.voucher||r.resId)}</span> · ${fd(r.od)} → ${fd(r.do)}${r.osoby?` · ${r.osoby} os.`:''}</div></div>
+      <div class="sub">${esc(r.kanal)} · <span class="cp" style="${otaUrl(r)?'color:#0369a1;border-bottom-color:#0369a1':''}" data-t="${esc(r.voucher||r.resId)}" onclick="openRes(this,event,${esc(JSON.stringify(r.resId))})">${esc(r.voucher||r.resId)}${otaUrl(r)?' ↗':''}</span> · ${fd(r.od)} → ${fd(r.do)}${r.osoby?` · ${r.osoby} os.`:''}</div></div>
       ${f&&f.rez===r.resId&&f.apt===r.apt?'':`<button class="btn" onclick="openForm(${a1},${a2})">+ Dopłata</button>`}</div>${chips}${form}</div>`;
   }).join('');
   const paid=S.items.filter(it=>it.status==='PAID'&&list.some(r=>r.resId===it.rez&&r.apt===it.apt)).reduce((a,it)=>a+(+it.kwota||0),0);
