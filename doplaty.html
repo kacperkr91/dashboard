@@ -20,7 +20,7 @@
   .seg{display:flex;flex-wrap:wrap;background:rgba(255,255,255,.18);border-radius:10px;padding:3px}
   .seg button{border:0;background:transparent;color:#fff;padding:7px 9px;border-radius:8px;font-size:14px}
   .seg.big button{font-size:15px;font-weight:600;padding:8px 12px}
-  .seg4{display:grid;grid-template-columns:repeat(4,1fr);gap:2px}.seg4 button{padding:8px 2px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .seg4{display:grid!important;grid-template-columns:repeat(4,1fr);gap:2px;width:100%;box-sizing:border-box;align-self:stretch}.seg4 button{padding:8px 2px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
   h1 .seg.big{flex-wrap:nowrap;min-width:0}h1 .seg.big button{white-space:nowrap;padding:7px 10px}h1>.row{flex-wrap:nowrap;flex-shrink:0}
   @media (max-width:380px){h1 .seg.big button{font-size:14px;padding:7px 8px}.hb{padding:7px 9px}}
   .dayrow{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}.dayrow input[type=date].hd{flex:1;min-width:0}
