@@ -74,7 +74,7 @@ const arg=v=>esc(JSON.stringify(String(v??'')));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l');
 const cfg=()=>({url:localStorage.getItem('om_url')||'',key:localStorage.getItem('om_key')||''});
 
-const S={app:localStorage.getItem('dp_app_mode')||'dp',omDays:42,omF:'todo',omLang:(()=>{try{return localStorage.getItem('om_lang2')||'auto'}catch(e){return'auto'}})(),omQ:'',omOs:{},omBusy:'',delKey:'',om:[],lf:'wait',man:{klient:'',opis:'',kwota:''},mode:'in',day:dk(new Date()),q:'',form:null,busy:false,resv:[],items:[],loading:false,checking:false,error:'',ts:0};
+const S={app:localStorage.getItem('dp_app_mode')||'dp',omDays:42,omF:'todo',omDate:'',omLang:(()=>{try{return localStorage.getItem('om_lang2')||'auto'}catch(e){return'auto'}})(),omQ:'',omOs:{},omBusy:'',delKey:'',om:[],lf:'wait',man:{klient:'',opis:'',kwota:''},mode:'in',day:dk(new Date()),q:'',form:null,busy:false,resv:[],items:[],loading:false,checking:false,error:'',ts:0};
 try{const c=JSON.parse(localStorage.getItem(LS_DATA)||'null');if(c){S.resv=c.resv||[];S.items=c.items||[];S.om=c.om||[];S.ts=c.ts||0;}}catch(e){}
 
 async function call(action,params={},retry=true){
@@ -291,6 +291,7 @@ function omSetDays(v){S.omDays=+v||42;render();}
 let oqt=null;
 function omSetQ(v){S.omQ=v;clearTimeout(oqt);oqt=setTimeout(()=>{render();const el=document.getElementById('oq');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},200);}
 function omSetOs(rez,apt,v){S.omOs[rez+'|'+apt]=Math.max(0,parseInt(v,10)||0);render();}
+function omSetDate(v){S.omDate=v||'';render();}
 function omSetLang(v){S.omLang=v;try{localStorage.setItem('om_lang2',v);}catch(e){}render();}
 const OM_TXT={
  en:{subj:'Kraków city tax',hi:n=>`Hi ${n},`,hiN:'Hello,',stay:'We hope you are enjoying your stay!',
@@ -435,7 +436,8 @@ function renderOm(){
   const q=norm(S.omQ.trim());
   let list=rows().filter(r=>r.do>today&&r.do>OM_START);
   if(q)list=list.filter(r=>norm(`${r.gosc} ${r.resId} ${r.voucher} ${r.apt}`).includes(q)||(q.replace(/\s/g,'').length>=4&&`${r.resId}|${r.voucher}`.toLowerCase().includes(q.replace(/\s/g,''))));
-  else list=list.filter(r=>r.od<=end);
+  else if(!S.omDate)list=list.filter(r=>r.od<=end);
+  if(S.omDate)list=list.filter(r=>r.od===S.omDate);
   const prep=list.map(r=>{
     const it=omItem(r);const has=it&&it.link;
     const st=has?status(it)[3]:'none';
@@ -478,6 +480,7 @@ function renderOm(){
     return`<div class="info" style="margin-top:12px"><b>${dn(day)} ${fd(day)}</b><span>opłacone ${byDay[day].filter(p=>p.st==='paid').length}/${byDay[day].length}</span></div>${cards}`;
   }).join('');
   return`<div class="row" style="margin:2px 0 8px;gap:6px">${fb('todo','Do wysłania')}${fb('sent','Wysłano')}${fb('paid','Opłacone')}${fb('all','Wszystkie')}</div>
+    <div class="row" style="margin:0 0 8px;gap:6px;align-items:center;flex-wrap:wrap"><span class="sub" style="margin:0">Przyjazd:</span>${[['','Wszystkie'],[today,'Dziś'],[dk(new Date(Date.now()+864e5)),'Jutro']].map(([v,l])=>`<button class="btn" style="${S.omDate===v?'background:#0f766e;color:#fff;border-color:#0f766e':''}" onclick="omSetDate('${v}')">${l}</button>`).join('')}<input type="date" value="${S.omDate&&S.omDate!==today&&S.omDate!==dk(new Date(Date.now()+864e5))?S.omDate:''}" onchange="omSetDate(this.value)" style="padding:7px 8px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;${S.omDate&&S.omDate!==today&&S.omDate!==dk(new Date(Date.now()+864e5))?'background:#0f766e;color:#fff;border-color:#0f766e':''}"></div>
     <div class="row" style="margin:0 0 8px;gap:6px;align-items:center"><span class="sub" style="margin:0">Język wiadomości:</span>${['auto','en','pl','de','ua','ar'].map(l=>`<button class="btn" style="${S.omLang===l?'background:#0f766e;color:#fff;border-color:#0f766e':''}" onclick="omSetLang('${l}')">${l==='auto'?'Auto (kraj)':l.toUpperCase()}</button>`).join('')}</div>
     <div class="info"><span>Stawka ${OM_RATE} zł / os. / noc, noce od 01.01.2027</span><span>Łącznie: <b>${zl(potSum)}</b> · opłacone: <b style="color:#166534">${zl(paidSum)}</b> · zostało: <b style="color:#b45309">${zl(leftSum)}</b>${S.error?` · <span class="err">⚠ ${esc(S.error)}</span>`:''}</span></div>
     ${vis.length?days:`<div class="empty">${S.loading&&!S.resv.length?'Ładowanie…':'Brak rezerwacji w tym widoku.'}</div>`}`;
