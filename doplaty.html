@@ -354,18 +354,21 @@ function omMsg(rez,apt,rem){
 }
 function omPhoneNorm(p,kraj){let d=String(p||'').replace(/[^\d+]/g,'');if(d.startsWith('+'))d=d.slice(1);else if(d.startsWith('00'))d=d.slice(2);else if(d.length===9&&/^(PL|POL)?$/i.test(String(kraj||'')))d='48'+d;d=d.replace(/\D/g,'');return d.length>=8?d:'';}
 const OM_SMS={
- en:{app:c=>`the messages in your ${c} app (or your email)`,mail:'your email',t:(sig,where,k,w)=>`Hi, this is ${sig}. Please check ${where} – we sent you a link to pay the Kraków city tax (${k} PLN) ${w?'before check-out':'before check-in'}. Thank you!`},
- pl:{app:c=>`wiadomości w aplikacji ${c} (lub skrzynkę e-mail)`,mail:'skrzynkę e-mail',t:(sig,where,k,w)=>`Dzień dobry, tu ${sig}. Prosimy sprawdzić ${where} – wysłaliśmy link do opłaty miejscowej (${k} zł) do uregulowania ${w?'przed wymeldowaniem':'przed przyjazdem'}. Dziękujemy!`},
- de:{app:c=>`die Nachrichten in Ihrer ${c}-App (oder Ihre E-Mails)`,mail:'Ihr E-Mail-Postfach',t:(sig,where,k,w)=>`Hallo, hier ist ${sig}. Bitte prüfen Sie ${where} – wir haben Ihnen einen Link zur Zahlung der Kurtaxe Krakau (${k} PLN) ${w?'vor dem Check-out':'vor dem Check-in'} geschickt. Danke!`},
- ua:{app:c=>`повідомлення в застосунку ${c} (або електронну пошту)`,mail:'вашу електронну пошту',t:(sig,where,k,w)=>`Добрий день, це ${sig}. Будь ласка, перевірте ${where} – ми надіслали посилання для оплати туристичного збору (${k} зл) ${w?'до виїзду':'до заїзду'}. Дякуємо!`},
- ar:{app:c=>`الرسائل في تطبيق ${c} (أو بريدكم الإلكتروني)`,mail:'بريدكم الإلكتروني',t:(sig,where,k,w)=>`مرحباً، معكم ${sig}. يُرجى مراجعة ${where} – أرسلنا لكم رابط دفع رسوم السياحة في كراكوف (${k} زلوتي) ${w?'قبل المغادرة':'قبل الوصول'}. شكراً لكم!`}};
+ en:{app:c=>`your ${c} app or email`,mail:'your email',t:(sig,where,k,w)=>`${sig}: please check ${where} for the Krakow city tax link (${k} PLN), ${w?'before check-out':'before check-in'}. Thanks!`},
+ pl:{app:c=>`${c} lub e-mail`,mail:'e-mail',t:(sig,where,k,w)=>`${sig}: prosimy sprawdzic ${where} - link do oplaty miejscowej ${k} zl, ${w?'przed wymeldowaniem':'przed przyjazdem'}. Dziekujemy!`},
+ de:{app:c=>`Ihre ${c}-App oder E-Mail`,mail:'Ihre E-Mail',t:(sig,where,k,w)=>`${sig}: bitte pruefen Sie ${where} - Link zur Kurtaxe Krakau (${k} PLN), ${w?'vor dem Check-out':'vor dem Check-in'}. Danke!`},
+ ua:{app:c=>`${c} або e-mail`,mail:'e-mail',t:(sig,where,k,w)=>`${sig}: перевірте ${where} - збір ${k} зл ${w?'до виїзду':'до заїзду'}. Дякуємо!`},
+ ar:{app:c=>`${c} أو البريد`,mail:'البريد',t:(sig,where,k,w)=>`${sig}: راجعوا ${where} - رسوم السياحة ${k} زلوتي ${w?'قبل المغادرة':'قبل الوصول'}. شكراً`}};
+const GSM7=/^[@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&'()*+,\-.\/0-9:;<=>?¡A-ZÄÖÑÜ§¿a-zäöñüà^{}\\\[~\]|€]*$/;
+function smsParts(t){t=String(t||'');if(GSM7.test(t)){const L=t.length+(t.match(/[\^{}\\\[~\]|€]/g)||[]).length;return{gsm:true,n:L<=160?1:Math.ceil(L/153),len:L};}const L=[...t].length;return{gsm:false,n:L<=70?1:Math.ceil(L/67),len:L};}
+const plain=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l').replace(/Ł/g,'L');
 function omSmsText(rez,apt){
   const r=findRow(rez,apt),it=S.om.find(i=>i.rez===rez&&i.apt===apt);if(!r||!it)return null;
   const L1=OM_SMS[omLangFor(r)]?omLangFor(r):'en',T=OM_SMS[L1],today=dk(new Date());
   const during=r.od<today&&today<r.do;
   const n=omNights(r.od,r.do),o=+it.osoby||+r.osoby||1,k=(+it.kwota||n*o*OM_RATE).toFixed(2).replace(/\.00$/,'');
   const ch=/booking/i.test(r.kanal)?'Booking.com':/airbnb/i.test(r.kanal)?'Airbnb':'';
-  return T.t(omSig(r.apt),ch?T.app(ch):T.mail,k,during);
+  return T.t(plain(omSig(r.apt)),ch?T.app(ch):T.mail,k,during);
 }
 function omSMS(rez,apt){return omWA(rez,apt,'sms');}
 async function omWA(rez,apt,kind){
@@ -375,7 +378,7 @@ async function omWA(rez,apt,kind){
   const ov=document.createElement('div');
   ov.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
   ov.innerHTML=`<div style="background:#fff;border-radius:14px;padding:18px;width:100%;max-width:360px;box-shadow:0 10px 30px rgba(0,0,0,.25);font:15px/1.4 system-ui,sans-serif">
-    <div style="font-weight:700;margin-bottom:4px">${sms?'SMS':'WhatsApp'} – ${esc(r?r.apt:apt)}</div>${sms?`<div class="sub" style="margin:0 0 8px;white-space:pre-wrap">${esc(m.text)}</div>`:''}
+    <div style="font-weight:700;margin-bottom:4px">${sms?'SMS':'WhatsApp'} – ${esc(r?r.apt:apt)}</div>${sms?`<div class="sub" style="margin:0 0 4px;white-space:pre-wrap">${esc(m.text)}</div><div class="sub" style="margin:0 0 8px;color:${smsParts(m.text).n>1?'#b45309':'#15803d'}">≈ ${smsParts(m.text).n} SMS (${smsParts(m.text).len} znaków)${smsParts(m.text).n>1?' · numer spoza UE? taniej przez WhatsApp':''}</div>`:''}
     <div class="sub" id="waInfo" style="margin:0 0 10px">Szukam numeru w Previo…</div>
     <input id="waNum" type="tel" inputmode="tel" placeholder="+48 600 123 456" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px">
     <div style="display:flex;gap:8px;margin-top:12px">
