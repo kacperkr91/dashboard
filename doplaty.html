@@ -353,25 +353,41 @@ function omMsg(rez,apt,rem){
   return{subj:`${T.subj} – ${r.voucher||r.resId}`,text:lines.join('\n'),during};
 }
 function omPhoneNorm(p,kraj){let d=String(p||'').replace(/[^\d+]/g,'');if(d.startsWith('+'))d=d.slice(1);else if(d.startsWith('00'))d=d.slice(2);else if(d.length===9&&/^(PL|POL)?$/i.test(String(kraj||'')))d='48'+d;d=d.replace(/\D/g,'');return d.length>=8?d:'';}
-async function omWA(rez,apt){
-  const it=S.om.find(i=>i.rez===rez&&i.apt===apt);const m=omMsg(rez,apt,!!(it&&it.sentAt));if(!m)return;
+const OM_SMS={
+ en:{app:c=>`the messages in your ${c} app (or your email)`,mail:'your email',t:(sig,where,k,w)=>`Hi, this is ${sig}. Please check ${where} – we sent you a link to pay the Kraków city tax (${k} PLN) ${w?'before check-out':'before check-in'}. Thank you!`},
+ pl:{app:c=>`wiadomości w aplikacji ${c} (lub skrzynkę e-mail)`,mail:'skrzynkę e-mail',t:(sig,where,k,w)=>`Dzień dobry, tu ${sig}. Prosimy sprawdzić ${where} – wysłaliśmy link do opłaty miejscowej (${k} zł) do uregulowania ${w?'przed wymeldowaniem':'przed przyjazdem'}. Dziękujemy!`},
+ de:{app:c=>`die Nachrichten in Ihrer ${c}-App (oder Ihre E-Mails)`,mail:'Ihr E-Mail-Postfach',t:(sig,where,k,w)=>`Hallo, hier ist ${sig}. Bitte prüfen Sie ${where} – wir haben Ihnen einen Link zur Zahlung der Kurtaxe Krakau (${k} PLN) ${w?'vor dem Check-out':'vor dem Check-in'} geschickt. Danke!`},
+ ua:{app:c=>`повідомлення в застосунку ${c} (або електронну пошту)`,mail:'вашу електронну пошту',t:(sig,where,k,w)=>`Добрий день, це ${sig}. Будь ласка, перевірте ${where} – ми надіслали посилання для оплати туристичного збору (${k} зл) ${w?'до виїзду':'до заїзду'}. Дякуємо!`},
+ ar:{app:c=>`الرسائل في تطبيق ${c} (أو بريدكم الإلكتروني)`,mail:'بريدكم الإلكتروني',t:(sig,where,k,w)=>`مرحباً، معكم ${sig}. يُرجى مراجعة ${where} – أرسلنا لكم رابط دفع رسوم السياحة في كراكوف (${k} زلوتي) ${w?'قبل المغادرة':'قبل الوصول'}. شكراً لكم!`}};
+function omSmsText(rez,apt){
+  const r=findRow(rez,apt),it=S.om.find(i=>i.rez===rez&&i.apt===apt);if(!r||!it)return null;
+  const L1=OM_SMS[omLangFor(r)]?omLangFor(r):'en',T=OM_SMS[L1],today=dk(new Date());
+  const during=r.od<today&&today<r.do;
+  const n=omNights(r.od,r.do),o=+it.osoby||+r.osoby||1,k=(+it.kwota||n*o*OM_RATE).toFixed(2).replace(/\.00$/,'');
+  const ch=/booking/i.test(r.kanal)?'Booking.com':/airbnb/i.test(r.kanal)?'Airbnb':'';
+  return T.t(omSig(r.apt),ch?T.app(ch):T.mail,k,during);
+}
+function omSMS(rez,apt){return omWA(rez,apt,'sms');}
+async function omWA(rez,apt,kind){
+  const sms=kind==='sms';
+  const it=S.om.find(i=>i.rez===rez&&i.apt===apt);const m=sms?{text:omSmsText(rez,apt)}:omMsg(rez,apt,!!(it&&it.sentAt));if(!m||!m.text)return;
   const r=findRow(rez,apt);
   const ov=document.createElement('div');
   ov.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
   ov.innerHTML=`<div style="background:#fff;border-radius:14px;padding:18px;width:100%;max-width:360px;box-shadow:0 10px 30px rgba(0,0,0,.25);font:15px/1.4 system-ui,sans-serif">
-    <div style="font-weight:700;margin-bottom:4px">WhatsApp – ${esc(r?r.apt:apt)}</div>
+    <div style="font-weight:700;margin-bottom:4px">${sms?'SMS':'WhatsApp'} – ${esc(r?r.apt:apt)}</div>${sms?`<div class="sub" style="margin:0 0 8px;white-space:pre-wrap">${esc(m.text)}</div>`:''}
     <div class="sub" id="waInfo" style="margin:0 0 10px">Szukam numeru w Previo…</div>
     <input id="waNum" type="tel" inputmode="tel" placeholder="+48 600 123 456" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px">
     <div style="display:flex;gap:8px;margin-top:12px">
       <button class="btn" id="waX" style="flex:1">Anuluj</button>
-      <a id="waGo" target="_blank" rel="noopener" style="flex:2;text-align:center;text-decoration:none;background:#16a34a;color:#fff;border-radius:10px;padding:10px;font-weight:700;opacity:.4;pointer-events:none">Otwórz WhatsApp</a>
+      <a id="waGo" target="_blank" rel="noopener" style="flex:2;text-align:center;text-decoration:none;background:${sms?'#0369a1':'#16a34a'};color:#fff;border-radius:10px;padding:10px;font-weight:700;opacity:.4;pointer-events:none">${sms?'Otwórz SMS':'Otwórz WhatsApp'}</a>
     </div></div>`;
   document.body.appendChild(ov);
   const inp=ov.querySelector('#waNum'),go=ov.querySelector('#waGo'),info=ov.querySelector('#waInfo');
   const close=()=>ov.remove();
   ov.querySelector('#waX').onclick=close;ov.onclick=e=>{if(e.target===ov)close();};
-  const upd=()=>{const n=omPhoneNorm(inp.value,r&&r.kraj);if(n){go.href='https://wa.me/'+n+'?text='+encodeURIComponent(m.text);go.style.opacity=1;go.style.pointerEvents='auto';}else{go.removeAttribute('href');go.style.opacity=.4;go.style.pointerEvents='none';}};
-  inp.oninput=upd;go.onclick=()=>{omMark(rez,apt,!!(it&&it.sentAt));setTimeout(close,300);};
+  const upd=()=>{const n=omPhoneNorm(inp.value,r&&r.kraj);if(n){go.href=sms?('sms:+'+n+(/iPhone|iPad|iPod|Mac/i.test(navigator.userAgent)?'&':'?')+'body='+encodeURIComponent(m.text)):('https://wa.me/'+n+'?text='+encodeURIComponent(m.text));go.style.opacity=1;go.style.pointerEvents='auto';}else{go.removeAttribute('href');go.style.opacity=.4;go.style.pointerEvents='none';}};
+  inp.oninput=upd;go.onclick=()=>{omMark(rez,apt,sms||!!(it&&it.sentAt));setTimeout(close,300);};
   try{const d=await call('phone',{rez});if(d&&d.phone){if(!inp.value.trim())inp.value=d.phone;info.textContent='Numer z Previo – sprawdź i otwórz.';}else info.textContent='Brak numeru w Previo – wpisz go z kierunkowym.';}
   catch(e){info.textContent='Nie udało się pobrać numeru – wpisz go ręcznie.';}
   upd();if(!inp.value)inp.focus();
@@ -444,7 +460,7 @@ function renderOm(){
       else{
         const[l,bg,fg]=status(it);
         const acts=it.status==='PAID'?`<span class="sub" style="color:#166534;margin:0">zapłacono ${fd(it.paidAt)} ${String(it.paidAt).slice(11,16)}</span>`
-          :`<button class="btn" onclick="omEditOs(${a1},${a2})">✎ Osoby</button><button class="btn pri" onclick="omMsgSend(${a1},${a2},this)">Wiadomość ${omLangFor(r).toUpperCase()}</button>${it.sentAt?`<button class="btn" style="border-color:#b45309;color:#b45309" onclick="omMsgSend(${a1},${a2},this,true)">Przypomnij</button>`:''}<button class="btn" style="border-color:#16a34a;color:#15803d" onclick="omWA(${a1},${a2})">WhatsApp</button><button class="btn" onclick="lCopy(${ak},this)">Kopiuj link</button>${st==='todo'?`<button class="btn" onclick="lSent(${ak},true)">✓ Wysłano</button>`:`<button class="btn" onclick="lSent(${ak},false)">↺</button>`}${delBtn(key)}`;
+          :`<button class="btn" onclick="omEditOs(${a1},${a2})">✎ Osoby</button><button class="btn pri" onclick="omMsgSend(${a1},${a2},this)">Wiadomość ${omLangFor(r).toUpperCase()}</button>${it.sentAt?`<button class="btn" style="border-color:#b45309;color:#b45309" onclick="omMsgSend(${a1},${a2},this,true)">Przypomnij</button><button class="btn" style="border-color:#0369a1;color:#0369a1" onclick="omSMS(${a1},${a2})">SMS</button>`:''}<button class="btn" style="border-color:#16a34a;color:#15803d" onclick="omWA(${a1},${a2})">WhatsApp</button><button class="btn" onclick="lCopy(${ak},this)">Kopiuj link</button>${st==='todo'?`<button class="btn" onclick="lSent(${ak},true)">✓ Wysłano</button>`:`<button class="btn" onclick="lSent(${ak},false)">↺</button>`}${delBtn(key)}`;
         body=`<a class="url" href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.link)}</a>
           <div class="sub" style="margin-top:4px">${(+it.gcnt||0)>=Math.max(1,+it.osoby||1)?`Dane gości: ${+it.gcnt}/${+it.osoby||1} · ${esc(it.addr||'')}`:`<span style="color:#b45309">Dane gości: ${+it.gcnt||0}/${+it.osoby||1} – gość uzupełni je przez link</span>`}${it.nrPot?` · ${esc(it.nrPot)}`:''}</div>
           ${it.status!=='PAID'?`<div class="sub" style="margin-top:2px">${(+it.opens||0)>0?`👁 otwarto ${fd(it.openedAt)} ${String(it.openedAt).slice(11,16)}${+it.opens>1?` · ${+it.opens}×`:''}`:'<span style="color:#94a3b8">👁 jeszcze nie otwierano</span>'}${(+it.reminds||0)>0?` · 🔔 przypomniano ${fd(it.remindedAt)} ${String(it.remindedAt).slice(11,16)}${+it.reminds>1?` (${+it.reminds}×)`:''}`:''}</div>`:''}
