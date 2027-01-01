@@ -269,7 +269,7 @@ function renderLinks(){
   const groups={wait:all.filter(x=>['todo','sent'].includes(st(x))),paid:all.filter(x=>st(x)==='paid'),failed:all.filter(x=>st(x)==='failed'),all};
   const list=(groups[S.lf]||all).slice().sort((a,b)=>String(b.paidAt||b.sentAt||b.createdAt).localeCompare(String(a.paidAt||a.sentAt||a.createdAt)));
   const sum=arr=>arr.reduce((a,x)=>a+(+x.kwota||0),0).toFixed(2).replace('.',',');
-  const fb=(k,l)=>`<button class="btn ${S.lf===k?'on':''}" style="${S.lf===k?'background:#0f766e;color:#fff;border-color:#0f766e':''}" onclick="setLf('${k}')">${l} <b>${groups[k].length}</b></button>`;
+  const fb=(k,l)=>`<button class="btn ${S.lf===k?'on':''}" style="padding:6px 2px;line-height:1.15;font-size:12px;min-width:0;${S.lf===k?'background:#0f766e;color:#fff;border-color:#0f766e':''}" onclick="setLf('${k}')">${l}<br><b style="font-size:16px">${groups[k].length}</b></button>`;
   const items=list.map(x=>{
     const[l,bg,fg,key]=status(x);const ak=arg(x.key);
     const acts=key==='paid'||key==='failed'?'':`${navigator.share?`<button class="btn pri" onclick="lShare(${ak})">Udostępnij</button>`:''}<button class="btn" onclick="lCopy(${ak},this)">Kopiuj</button>${key==='todo'?`<button class="btn" onclick="lSent(${ak},true)">✓ Wysłano</button>`:`<button class="btn" onclick="lSent(${ak},false)">↺</button>`}`;
@@ -279,7 +279,7 @@ function renderLinks(){
       ${key!=='failed'?`<a class="url" href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.link)}</a>`:''}
       <div class="acts"><span class="badge" style="background:${bg};color:${fg};align-self:center">${l}</span><span class="sub" style="align-self:center;margin:0 auto 0 4px">${when}</span>${acts}${del}</div></div>`;
   }).join('');
-  return`<div class="row" style="margin:2px 0 10px;gap:6px">${fb('wait','Czeka')}${fb('paid','Opłacone')}${fb('failed','Wygasłe')}${fb('all','Wszystkie')}</div>
+  return`<div style="display:grid;grid-template-columns:repeat(4,1fr);margin:2px 0 10px;gap:6px">${fb('wait','Czeka')}${fb('paid','Opłacone')}${fb('failed','Wygasłe')}${fb('all','Wszystkie')}</div>
     <div class="info"><span>${list.length} link(ów)</span><span>Suma: <b>${sum(list)} zł</b> · opłacone łącznie: <b style="color:#166534">${sum(groups.paid)} zł</b></span></div>
     ${list.length?`<div class="card">${items}</div>`:'<div class="empty">Brak linków w tym widoku.</div>'}`;
 }
@@ -547,7 +547,7 @@ function render(){
     <input id="oq" class="search" type="search" placeholder="Szukaj: nazwisko, imię, nr rezerwacji" value="${esc(S.omQ)}" oninput="omSetQ(this.value)">`:`
     <div class="row" style="justify-content:space-between">
       <div class="seg"><button class="${S.mode==='in'?'on':''}" onclick="setMode('in')">Zameldowania</button><button class="${S.mode==='out'?'on':''}" onclick="setMode('out')">Wymeldowania</button><button class="${S.mode==='man'?'on':''}" onclick="setMode('man')">Ręczne</button><button class="${S.mode==='links'?'on':''}" onclick="setMode('links')">Linki</button></div>
-      ${S.mode==='man'||S.mode==='links'?'':`<div class="row"><button class="hb" onclick="shift(-1)">‹</button><input class="hd" type="date" value="${S.day}" onchange="setDay(this.value)"><button class="hb" onclick="shift(1)">›</button>${isToday?'':`<button class="hb" onclick="setDay('${dk(new Date())}')">Dziś</button>`}</div>`}
+      ${S.mode==='man'||S.mode==='links'?'':`<div class="row"><button class="hb" onclick="shift(-1)">‹</button><input class="hd" type="date" value="${S.day}" onchange="setDay(this.value)"><button class="hb" onclick="shift(1)">›</button>${(()=>{const t=dk(new Date()),tm=dk(new Date(Date.now()+864e5));const b=(v,l)=>`<button class="hb" style="${S.day===v?'background:#fff;color:#0f766e;font-weight:700':''}" onclick="setDay('${v}')">${l}</button>`;return b(t,'Dziś')+b(tm,'Jutro');})()}</div>`}
     </div>
     ${S.mode==='man'||S.mode==='links'?'':`<input id="q" class="search" type="search" placeholder="Szukaj: nazwisko, imię, nr rezerwacji" value="${esc(S.q)}" oninput="setQ(this.value)">`}`}
   </header>
