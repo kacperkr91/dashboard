@@ -21,6 +21,9 @@
   .seg button{border:0;background:transparent;color:#fff;padding:7px 9px;border-radius:8px;font-size:14px}
   .seg.big button{font-size:15px;font-weight:600;padding:8px 12px}
   .seg4{display:grid;grid-template-columns:repeat(4,1fr);gap:2px}.seg4 button{padding:8px 2px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  h1 .seg.big{flex-wrap:nowrap;min-width:0}h1 .seg.big button{white-space:nowrap;padding:7px 10px}h1>.row{flex-wrap:nowrap;flex-shrink:0}
+  @media (max-width:380px){h1 .seg.big button{font-size:14px;padding:7px 8px}.hb{padding:7px 9px}}
+  .dayrow{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}.dayrow input[type=date].hd{flex:1;min-width:0}
   .seg button.on{background:#fff;color:#0f766e;font-weight:700}
   .hb{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:10px;padding:7px 11px;font-size:15px}
   input[type=date].hd{border:0;border-radius:10px;padding:6px 8px;font-size:14px;background:#fff;color:#0f172a}
@@ -548,7 +551,7 @@ function render(){
     <input id="oq" class="search" type="search" placeholder="Szukaj: nazwisko, imię, nr rezerwacji" value="${esc(S.omQ)}" oninput="omSetQ(this.value)">`:`
     <div class="row" style="justify-content:space-between">
       <div class="seg seg4"><button class="${S.mode==='in'?'on':''}" onclick="setMode('in')">Przyjazdy</button><button class="${S.mode==='out'?'on':''}" onclick="setMode('out')">Wyjazdy</button><button class="${S.mode==='man'?'on':''}" onclick="setMode('man')">Ręczne</button><button class="${S.mode==='links'?'on':''}" onclick="setMode('links')">Linki</button></div>
-      ${S.mode==='man'||S.mode==='links'?'':`<div class="row"><button class="hb" onclick="shift(-1)">‹</button><input class="hd" type="date" value="${S.day}" onchange="setDay(this.value)"><button class="hb" onclick="shift(1)">›</button>${(()=>{const t=dk(new Date()),tm=dk(new Date(Date.now()+864e5));const b=(v,l)=>`<button class="hb" style="${S.day===v?'background:#fff;color:#0f766e;font-weight:700':''}" onclick="setDay('${v}')">${l}</button>`;return b(t,'Dziś')+b(tm,'Jutro');})()}</div>`}
+      ${S.mode==='man'||S.mode==='links'?'':`<div class="dayrow"><button class="hb" onclick="shift(-1)">‹</button><input class="hd" type="date" value="${S.day}" onchange="setDay(this.value)"><button class="hb" onclick="shift(1)">›</button>${(()=>{const t=dk(new Date()),tm=dk(new Date(Date.now()+864e5));const b=(v,l)=>`<button class="hb" style="${S.day===v?'background:#fff;color:#0f766e;font-weight:700':''}" onclick="setDay('${v}')">${l}</button>`;return b(t,'Dziś')+b(tm,'Jutro');})()}</div>`}
     </div>
     ${S.mode==='man'||S.mode==='links'?'':`<input id="q" class="search" type="search" placeholder="Szukaj: nazwisko, imię, nr rezerwacji" value="${esc(S.q)}" oninput="setQ(this.value)">`}`}
   </header>
