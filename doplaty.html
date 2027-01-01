@@ -504,7 +504,6 @@ function renderOm(){
   const q=norm(S.omQ.trim());
   let list=rows().filter(r=>(S.omDate&&S.omDK==='out'?r.do>=today:r.do>today)&&r.do>OM_START);
   if(q)list=list.filter(r=>norm(`${r.gosc} ${r.resId} ${r.voucher} ${r.apt}`).includes(q)||(q.replace(/\s/g,'').length>=4&&`${r.resId}|${r.voucher}`.toLowerCase().includes(q.replace(/\s/g,''))));
-  else if(!S.omDate)list=list.filter(r=>r.od<=end);
   if(S.omDate)list=list.filter(r=>S.omDK==='out'?r.do===S.omDate:r.od===S.omDate);
   const prep=list.map(r=>{
     const it=omItem(r);const has=it&&it.link;
@@ -616,7 +615,7 @@ function render(){
   const paid=S.items.filter(it=>it.status==='PAID'&&list.some(r=>r.resId===it.rez&&r.apt===it.apt)).reduce((a,it)=>a+(+it.kwota||0),0);
   app.innerHTML=`<header>
     <div class="brand"><img src="otvpay-logo-w.png?v=1" alt="OTV Pay"></div><h1><div class="seg big"><button class="${S.app==='dp'?'on':''}" onclick="setApp('dp')">Dopłaty</button><button class="${S.app==='om'?'on':''}" onclick="setApp('om')">Opłata turystyczna</button></div><span class="row"><button class="hb" onclick="boot()" title="Odśwież">${S.loading||S.checking?'…':'↻'}</button><button class="hb" onclick="resetCfg()">⚙</button></span></h1>
-    ${S.app==='om'?`<div class="row" style="gap:6px"><span style="font-size:13px">Przyjazdy na</span><select onchange="omSetDays(this.value)" style="border:0;border-radius:10px;padding:6px 8px;font-size:14px">${[14,28,42,60,90].map(d=>`<option value="${d}" ${d===S.omDays?'selected':''}>${d} dni</option>`).join('')}</select></div>
+    ${S.app==='om'?`
     <input id="oq" class="search" type="search" placeholder="Szukaj: nazwisko, imię, nr rezerwacji" value="${esc(S.omQ)}" oninput="omSetQ(this.value)">`:`
     <div class="row" style="justify-content:space-between">
       <div class="seg seg4"><button class="${S.mode==='in'?'on':''}" onclick="setMode('in')">Przyjazdy</button><button class="${S.mode==='out'?'on':''}" onclick="setMode('out')">Wyjazdy</button><button class="${S.mode==='man'?'on':''}" onclick="setMode('man')">Ręczne</button><button class="${S.mode==='links'?'on':''}" onclick="setMode('links')">Linki</button></div>
