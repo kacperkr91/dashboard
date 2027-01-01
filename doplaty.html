@@ -3,18 +3,18 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>OTV Dopłaty i opłata turystyczna</title>
+<title>OTV Pay</title>
 <link rel="manifest" href="doplaty.webmanifest">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-dp-192.png">
-<link rel="apple-touch-icon" href="apple-touch-icon-dp.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-dp-192.png?v=2">
+<link rel="apple-touch-icon" href="apple-touch-icon-dp.png?v=2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Dopłaty">
-<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-title" content="OTV Pay">
+<meta name="theme-color" content="#015605">
 <style>
   *{box-sizing:border-box}
   body{margin:0;font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:#f1f5f9;color:#0f172a}
-  header{position:sticky;top:0;z-index:5;background:#0f766e;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}
+  header{position:sticky;top:0;z-index:5;background:#015605;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}
   header h1{font-size:17px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
   .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
   .seg{display:flex;flex-wrap:wrap;background:rgba(255,255,255,.18);border-radius:10px;padding:3px}
@@ -24,7 +24,7 @@
   h1 .seg.big{flex-wrap:nowrap;min-width:0}h1 .seg.big button{white-space:nowrap;padding:7px 10px}h1>.row{flex-wrap:nowrap;flex-shrink:0}
   @media (max-width:380px){h1 .seg.big button{font-size:14px;padding:7px 8px}.hb{padding:7px 9px}}
   .dayrow{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}.dayrow input[type=date].hd{flex:1;min-width:0}
-  .seg button.on{background:#fff;color:#0f766e;font-weight:700}
+  .seg button.on{background:#fff;color:#015605;font-weight:700}
   .hb{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:10px;padding:7px 11px;font-size:15px}
   input[type=date].hd{border:0;border-radius:10px;padding:6px 8px;font-size:14px;background:#fff;color:#0f172a}
   .search{width:100%;margin-top:8px;border:0;border-radius:10px;padding:10px 12px;font-size:15px}
@@ -39,20 +39,20 @@
   .apt{font-weight:700}
   .sub{font-size:12px;color:#64748b;margin-top:2px}
   .btn{border:1px solid #cbd5e1;background:#fff;border-radius:9px;padding:8px 12px;font-size:14px;color:#0f172a}
-  .btn.pri{background:#0f766e;border-color:#0f766e;color:#fff;font-weight:600}
+  .btn.pri{background:#015605;border-color:#015605;color:#fff;font-weight:600}
   .chip{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:9px;margin-top:8px}
   .chip .l1{display:flex;justify-content:space-between;gap:8px;font-size:14px}
   .chip .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px}
-  .url{display:block;margin-top:6px;font-size:12px;color:#0f766e;word-break:break-all;user-select:all;-webkit-user-select:all}
+  .url{display:block;margin-top:6px;font-size:12px;color:#015605;word-break:break-all;user-select:all;-webkit-user-select:all}
   .btn.del{color:#b91c1c;border-color:#fecaca}
   .badge{font-size:11px;font-weight:700;padding:3px 8px;border-radius:10px;white-space:nowrap}
-  .form{border:1.5px solid #0f766e;background:#f0fdfa;border-radius:12px;padding:10px;margin-top:10px}
+  .form{border:1.5px solid #015605;background:#f0fdf4;border-radius:12px;padding:10px;margin-top:10px}
   .form label{font-size:12px;color:#334155;display:block}
   .form input{width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:9px;font-size:15px;margin-top:3px}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
   .types{display:flex;gap:6px;flex-wrap:wrap}
   .types button{flex:1;font-size:13px;padding:8px 6px}
-  .types button.on{background:#0f766e;color:#fff;border-color:#0f766e}
+  .types button.on{background:#015605;color:#fff;border-color:#015605}
   .presets{display:flex;gap:6px;margin-top:6px}
   .empty{text-align:center;color:#64748b;padding:40px 10px}
   .err{color:#b91c1c}
@@ -282,7 +282,7 @@ function renderLinks(){
   const groups={wait:all.filter(x=>['todo','sent'].includes(st(x))),paid:all.filter(x=>st(x)==='paid'),failed:all.filter(x=>st(x)==='failed'),all};
   const list=(groups[S.lf]||all).slice().sort((a,b)=>String(b.paidAt||b.sentAt||b.createdAt).localeCompare(String(a.paidAt||a.sentAt||a.createdAt)));
   const sum=arr=>arr.reduce((a,x)=>a+(+x.kwota||0),0).toFixed(2).replace('.',',');
-  const fb=(k,l)=>`<button class="btn ${S.lf===k?'on':''}" style="padding:6px 2px;line-height:1.15;font-size:12px;min-width:0;${S.lf===k?'background:#0f766e;color:#fff;border-color:#0f766e':''}" onclick="setLf('${k}')">${l}<br><b style="font-size:16px">${groups[k].length}</b></button>`;
+  const fb=(k,l)=>`<button class="btn ${S.lf===k?'on':''}" style="padding:6px 2px;line-height:1.15;font-size:12px;min-width:0;${S.lf===k?'background:#015605;color:#fff;border-color:#015605':''}" onclick="setLf('${k}')">${l}<br><b style="font-size:16px">${groups[k].length}</b></button>`;
   const items=list.map(x=>{
     const[l,bg,fg,key]=status(x);const ak=arg(x.key);
     const acts=key==='paid'||key==='failed'?'':`${navigator.share?`<button class="btn pri" onclick="lShare(${ak})">Udostępnij</button>`:''}<button class="btn" onclick="lCopy(${ak},this)">Kopiuj</button>${key==='todo'?`<button class="btn" onclick="lSent(${ak},true)">✓ Wysłano</button>`:`<button class="btn" onclick="lSent(${ak},false)">↺</button>`}`;
@@ -510,7 +510,7 @@ function renderOm(){
     .sort((a,b)=>a.r.od.localeCompare(b.r.od)||a.r.apt.localeCompare(b.r.apt,'pl',{numeric:true}));
   const paidSum=prep.filter(p=>p.st==='paid').reduce((a,p)=>a+p.kw,0);
   const potSum=prep.reduce((a,p)=>a+(+p.kw||0),0),leftSum=Math.max(0,potSum-paidSum);const zl=v=>v.toFixed(2).replace('.',',')+' zł';
-  const fb=(k,l)=>`<button class="btn" style="padding:6px 2px;line-height:1.15;font-size:12px;min-width:0;${S.omF===k?'background:#0f766e;color:#fff;border-color:#0f766e':''}" onclick="omSetF('${k}')">${l}<br><b style="font-size:16px">${cnt[k]}</b></button>`;
+  const fb=(k,l)=>`<button class="btn" style="padding:6px 2px;line-height:1.15;font-size:12px;min-width:0;${S.omF===k?'background:#015605;color:#fff;border-color:#015605':''}" onclick="omSetF('${k}')">${l}<br><b style="font-size:16px">${cnt[k]}</b></button>`;
   const dKey=p=>(S.omDate&&S.omDK==='out')?p.r.do:p.r.od;const byDay={};vis.forEach(p=>{(byDay[dKey(p)]=byDay[dKey(p)]||[]).push(p);});
   const dn=k=>['nd','pn','wt','śr','cz','pt','sb'][new Date(k+'T00:00:00').getDay()];
   const days=Object.keys(byDay).sort().map(day=>{
@@ -532,7 +532,7 @@ function renderOm(){
           <div class="acts" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px"><span class="badge" style="background:${bg};color:${fg};align-self:center;margin-right:auto">${l}</span>${acts}</div>`;
       }
       return`<div class="card st-${st}"><div class="top"><div><div><span class="apt">${esc(r.apt)}</span> · ${r.gosc?`<span class="cp" data-t="${esc(r.gosc)}" onclick="cpT(this,event)">${esc(r.gosc)}</span>`:'—'}</div>
-        <div class="sub">${r.od<today&&today<=r.do?'<b style="color:#0f766e">w trakcie pobytu</b> · ':''}${r.kraj?esc(r.kraj)+' · ':''}${esc(r.kanal)} · <span class="cp" style="${otaUrl(r)?'color:#0369a1;border-bottom-color:#0369a1':''}" data-t="${esc(r.voucher||r.resId)}" onclick="openRes(this,event,${esc(JSON.stringify(r.resId))})">${esc(r.voucher||r.resId)}${otaUrl(r)?' ↗':''}</span> · ${fd(r.od)} → ${fd(r.do)} · ${noce} noc${noce===1?'':noce<5?'e':'y'} płatne · ${os} os.</div></div>
+        <div class="sub">${r.od<today&&today<=r.do?'<b style="color:#015605">w trakcie pobytu</b> · ':''}${r.kraj?esc(r.kraj)+' · ':''}${esc(r.kanal)} · <span class="cp" style="${otaUrl(r)?'color:#0369a1;border-bottom-color:#0369a1':''}" data-t="${esc(r.voucher||r.resId)}" onclick="openRes(this,event,${esc(JSON.stringify(r.resId))})">${esc(r.voucher||r.resId)}${otaUrl(r)?' ↗':''}</span> · ${fd(r.od)} → ${fd(r.do)} · ${noce} noc${noce===1?'':noce<5?'e':'y'} płatne · ${os} os.</div></div>
         <b style="white-space:nowrap">${kw.toFixed(2).replace('.',',')} zł</b></div>${body}</div>`;
     }).join('');
     return`<div class="info" style="margin-top:12px"><b>${dn(day)} ${fd(day)}</b><span>opłacone ${byDay[day].filter(p=>p.st==='paid').length}/${byDay[day].length}</span></div>${cards}`;
@@ -608,7 +608,7 @@ function render(){
     <input id="oq" class="search" type="search" placeholder="Szukaj: nazwisko, imię, nr rezerwacji" value="${esc(S.omQ)}" oninput="omSetQ(this.value)">`:`
     <div class="row" style="justify-content:space-between">
       <div class="seg seg4"><button class="${S.mode==='in'?'on':''}" onclick="setMode('in')">Przyjazdy</button><button class="${S.mode==='out'?'on':''}" onclick="setMode('out')">Wyjazdy</button><button class="${S.mode==='man'?'on':''}" onclick="setMode('man')">Ręczne</button><button class="${S.mode==='links'?'on':''}" onclick="setMode('links')">Linki</button></div>
-      ${S.mode==='man'||S.mode==='links'?'':`<div class="dayrow"><button class="hb" onclick="shift(-1)">‹</button><input class="hd" type="date" value="${S.day}" onchange="setDay(this.value)"><button class="hb" onclick="shift(1)">›</button>${(()=>{const t=dk(new Date()),tm=dk(new Date(Date.now()+864e5));const b=(v,l)=>`<button class="hb" style="${S.day===v?'background:#fff;color:#0f766e;font-weight:700':''}" onclick="setDay('${v}')">${l}</button>`;return b(t,'Dziś')+b(tm,'Jutro');})()}</div>`}
+      ${S.mode==='man'||S.mode==='links'?'':`<div class="dayrow"><button class="hb" onclick="shift(-1)">‹</button><input class="hd" type="date" value="${S.day}" onchange="setDay(this.value)"><button class="hb" onclick="shift(1)">›</button>${(()=>{const t=dk(new Date()),tm=dk(new Date(Date.now()+864e5));const b=(v,l)=>`<button class="hb" style="${S.day===v?'background:#fff;color:#015605;font-weight:700':''}" onclick="setDay('${v}')">${l}</button>`;return b(t,'Dziś')+b(tm,'Jutro');})()}</div>`}
     </div>
     ${S.mode==='man'||S.mode==='links'?'':`<input id="q" class="search" type="search" placeholder="Szukaj: nazwisko, imię, nr rezerwacji" value="${esc(S.q)}" oninput="setQ(this.value)">`}`}
   </header>
