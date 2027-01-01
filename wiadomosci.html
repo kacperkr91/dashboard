@@ -68,6 +68,9 @@
   #toast{position:fixed;left:10px;right:10px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:600px;margin:auto;background:#0f172a;color:#fff;padding:12px 14px;border-radius:10px;font-size:14px;z-index:20}
   a.btn{text-decoration:none;display:inline-block}
   .btn.wa{background:#15803d;border-color:#15803d;color:#fff;font-weight:600}
+  .nw{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .ln{display:flex;justify-content:space-between;align-items:center;gap:10px}.ln>:last-child:not(:first-child){flex-shrink:0}
+  @media(max-width:400px){.btn.s{padding:6px 7px}}
   [hidden]{display:none!important}
   .wt{width:100%;height:38vh;font-size:15px;border:1px solid #cbd5e1;border-radius:9px;padding:9px;background:#f0fdf4}
   div.wt{white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere}
@@ -298,13 +301,16 @@ async function waTak(){const x=S.wa,w=wpis(x.id,x.c,x.o),r=Rz(x.c,x.o),czas=zega
   S.wer++;zapamietaj();boot(true);}
 
 /* ── Kampanie ── */
+const krotko=k=>k.typ==='BOOK'&&!k.dni?'od razu':(k.typ==='BOOK'?`${k.dni} dni po rezerwacji`:`${k.dni?Math.abs(k.dni)+(k.dni<0?' dni przed ':' dni po ')+(k.typ==='ARRIVAL'?(k.dni<0?'przyjazdem':'przyjeździe'):(k.dni<0?'wyjazdem':'wyjeździe')):k.typ==='ARRIVAL'?'w dniu przyjazdu':'w dniu wyjazdu'}`)+`, ${k.godz.replace(/^0/,'')}`;
+// Apartamenty tylko wtedy, gdy nie wynikają z nazwy kampanii.
+const pok=k=>{const n=k.pokoje.map(aptN);return!n.length?'wszystkie apartamenty':n.length===1&&k.nazwa.includes(n[0])?'':n.slice(0,3).join(', ')+(n.length>3?` +${n.length-3}`:'');};
 function vKamp(){
   if(S.ed)return vEd();
   const l=S.d.kamp,g={};l.forEach(k=>{(g[k.typ]=g[k.typ]||[]).push(k);});
   return`<div class="row" style="margin-bottom:8px"><button class="btn pri" onclick="nowa()">+ Nowa</button><button class="btn" onclick="oknoZamien()">Zamień tekst wszędzie</button><button class="btn" onclick="oknoImport()">Import z Previo</button></div>
     ${['ARRIVAL','BOOK','DEPARTURE'].filter(t=>g[t]).map(t=>{const x=g[t].sort((a,b)=>natural(a.nazwa,b.nazwa)),on=x.filter(k=>k.wl).length,ids=x.map(k=>k.id);
-      return`<div class="grp row sp"><span>${TYP[t]} · włączone ${on} z ${x.length}</span><button class="btn s" onclick="wlacz(${A(ids,on<x.length)})">${on<x.length?'Włącz wszystkie':'Wyłącz wszystkie'}</button></div>
-      <div class="card" style="padding:0 12px">${x.map((k,i)=>`<div class="row sp" style="padding:10px 0;flex-wrap:nowrap;${i?'border-top:1px solid #e2e8f0':''}"><div style="min-width:0"><b>${esc(k.nazwa)}</b><div class="sub">${esc(termin(k))} · ${esc(k.pokoje.length?k.pokoje.slice(0,3).map(aptN).join(', ')+(k.pokoje.length>3?` +${k.pokoje.length-3}`:''):'wszystkie apartamenty')} · ${k.jezyki.map(j=>j.toUpperCase()).join(' ')||'brak treści'}</div></div>
+      return`<div class="grp row sp"><span>${TYP[t]} · włączone ${on} z ${x.length}</span><button class="btn s" onclick="wlacz(${A(ids,on<x.length)})">${on<x.length?'Włącz wszystkie':'Wyłącz wszystkie'}</button></div>${x.some(k=>k.typ==='ARRIVAL'&&!k.dni&&k.spozn!=='pomin')?'<div class="sub" style="margin:0 4px 8px">Rezerwacje dziś na dziś dostają wiadomość od razu, w nocy o 7:00.</div>':''}
+      <div class="card" style="padding:0 12px">${x.map((k,i)=>`<div class="row sp" style="padding:10px 0;flex-wrap:nowrap;${i?'border-top:1px solid #e2e8f0':''}"><div style="min-width:0;flex:1"><div class="nw"><b>${esc(k.nazwa)}</b></div><div class="sub nw">${esc(krotko(k))}</div>${pok(k)?`<div class="sub nw">${esc(pok(k))}</div>`:''}<div class="sub nw">${['pl','en','de','uk'].filter(j=>k.jezyki.includes(j)).concat(k.jezyki.filter(j=>!LANG[j])).map(j=>j.toUpperCase()).join(' · ')||'brak treści'}</div></div>
         <div class="row" style="flex-wrap:nowrap"><button class="btn s" onclick="edytuj(${A(k.id)})">Edytuj</button><button class="btn s ${k.wl?'on':''}" role="switch" aria-checked="${k.wl}" aria-label="${esc(k.nazwa)}" onclick="wlacz(${A([k.id],!k.wl)})">${k.wl?'Włączona':'Wyłączona'}</button></div></div>`).join('')}</div>`;}).join('')||'<div class="empty">Nie ma jeszcze kampanii. Zaimportuj je z Previo albo dodaj nową.</div>'}`;
 }
 function wlacz(ids,on){act('Zapisuję…',async()=>{await call('wlacz',{ids,on});S.d.kamp.forEach(k=>{if(ids.includes(k.id))k.wl=!!on;});},on?'Włączono. Działa od teraz, nie wstecz.':'Wyłączono');}
@@ -358,7 +364,9 @@ async function importuj(f){const o=document.getElementById('iw');if(!f)return;
 const jestTest=x=>/^test/.test(x.info||'');
 function vHist(){const q=norm(S.hq.trim()),l=S.d.log.filter(x=>!q||norm(`${x.gosc} ${x.nr} ${x.apt} ${x.kampania} ${x.email}`).includes(q));
   return`<input id="hq" class="in" style="margin:0 0 10px" type="search" placeholder="Szukaj w ostatnich 300 wpisach" value="${esc(S.hq)}" oninput="szukaj('hq',this.value)">
-  ${l.length?`<div class="card" style="padding:0 12px">${l.map((x,i)=>`<div style="padding:9px 0;${i?'border-top:1px solid #e2e8f0':''}"><div class="row sp"><span><b>${esc(x.apt)}</b> · ${esc(x.gosc)}${fl((S.d.rez.find(r=>r.comId===x.comId)||{}).kraj)}</span><span class="row">${jestTest(x)&&x.status==='WYSŁANO'?'<span class="badge" style="background:#fef3c7;color:#92400e">Test, tylko do Ciebie</span>':badge(x.status)}<span class="sub">${dt(x.czas)}</span></span></div><div class="sub" style="word-break:break-word">${esc(x.kampania)} · ${esc(x.lang.toUpperCase())} · ${esc(x.nr)} · ${jestTest(x)?'gość nic nie dostał':'do gościa: '+esc(x.email)}${x.info&&!jestTest(x)?' · '+esc(x.info):''}</div></div>`).join('')}</div>`:'<div class="empty">Jeszcze nic nie wysłano.</div>'}`;}
+  ${l.length?`<div class="card" style="padding:0 12px">${l.map((x,i)=>`<div style="padding:9px 0;${i?'border-top:1px solid #e2e8f0':''}">${(()=>{const te=jestTest(x),inf=te?'':String(x.info||''),kr=inf==='ręcznie';return`<div class="ln"><span class="nw"><b>${esc(x.apt)}</b> · ${esc(x.gosc)}${fl((S.d.rez.find(r=>r.comId===x.comId)||{}).kraj)}</span>${te&&x.status==='WYSŁANO'?'<span class="badge" style="background:#fef3c7;color:#92400e">Test</span>':badge(x.status)}</div>
+      <div class="ln sub"><span class="nw">${esc(x.kampania)} · ${esc(PO[x.lang]||x.lang)}${kr?', ręcznie':''}</span><span>${dt(x.czas)}</span></div>
+      <div class="sub nw">${esc(x.nr)} · ${te?'test, gość nic nie dostał':esc(x.email)}</div>${inf&&!kr?`<div class="sub">${esc(inf)}</div>`:''}`;})()}</div>`).join('')}</div>`:'<div class="empty">Jeszcze nic nie wysłano.</div>'}`;}
 
 /* ── Ustawienia ── */
 function vUst(){const u=S.d.ust;if(!S.swieze)return'<div class="empty">Ładowanie…</div>';S.ustOk=true;setTimeout(()=>{notatka();widoczne();serwis();},0);
