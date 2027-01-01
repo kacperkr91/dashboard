@@ -584,9 +584,7 @@ function renderOm(){
           r.od<today&&today<=r.do?chip('#dcfce7','#166534',r.do===today?'🏠 w trakcie · wyjazd dziś':'🏠 w trakcie pobytu'):'',
           ok?chip('#dcfce7','#166534',`✓ dane ${+it.gcnt}/${+it.osoby||1}`):chip('#fef3c7','#92400e',`📝 dane ${+it.gcnt||0}/${+it.osoby||1}`),
           it.status==='PAID'?'':(+it.opens||0)>0?chip('#e0f2fe','#075985',`👁 otwarto ${+it.opens>1?+it.opens+'× · ':''}${tm_(it.openedAt)}`):chip('#f1f5f9','#64748b','👁 nie otwierano'),
-          chs.WA?chip('#dcfce7','#15803d',`WhatsApp ✓ ${tm_(chs.WA)}`):'',
-          chs.SMS?chip('#e0f2fe','#0369a1',`SMS ✓ ${tm_(chs.SMS)}`):'',
-          chs.TXT?chip('#f1f5f9','#334155',`📋 tekst ✓ ${tm_(chs.TXT)}`):'',
+          ...(it.status==='PAID'||it.status==='MANUAL'?[]:[['WA','WhatsApp','#dcfce7','#15803d'],['SMS','SMS','#dbeafe','#1d4ed8'],['TXT','Tekst','#e2e8f0','#1e293b']].map(([k,n,bg,fg])=>chs[k]?chip(bg,fg,`✓ ${n} <span style="font-weight:400;margin-left:4px">${String(chs[k]).slice(0,10)===today?String(chs[k]).slice(11,16):fd(chs[k])}</span>`):chip('#fff','#94a3b8',`<span style="text-decoration:line-through">${n}</span>`).replace('class="omchip" style="','class="omchip" style="border:1px dashed #cbd5e1;'))),
           !chs.WA&&!chs.SMS&&!chs.TXT&&(+it.reminds||0)>0?chip('#ffedd5','#9a3412',`🔔 przypomniano ${tm_(it.remindedAt)}`):'',
           (chs.WA||chs.SMS||chs.TXT||(+it.reminds||0)>0)&&it.status!=='PAID'?`<span class="cp" style="border:0;color:#b91c1c;font-size:13px;align-self:center" title="Wyczyść informację o wysyłce" onclick="omRemReset(${a1},${a2})">✕</span>`:''
         ].join('');
