@@ -29,7 +29,21 @@
   .seg button{flex:1;border:0;background:transparent;color:#fff;padding:8px 4px;border-radius:8px;font-size:14px;font-weight:600}
   .seg button.on{background:#fff;color:#004a92;font-weight:700}
   .hb{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:10px;padding:7px 11px}
-  .mode{border-radius:10px;padding:4px 10px;font-size:13px;font-weight:700;border:0}
+  .tryb{position:relative}
+  .mode{display:flex;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.14);color:#fff;border-radius:999px;padding:6px 10px 6px 11px;font-size:13px;font-weight:700;letter-spacing:.04em;cursor:pointer}
+  .mode[aria-expanded=true]{background:rgba(255,255,255,.28)}
+  .mode svg{width:10px;height:10px;transition:transform .15s}.mode[aria-expanded=true] svg{transform:rotate(180deg)}
+  .kr{position:relative;width:9px;height:9px;border-radius:50%;background:var(--k);flex:none}
+  .kr.zy{animation:mig 1.4s ease-in-out infinite}
+  .kr.zy::after{content:'';position:absolute;inset:0;border-radius:50%;background:var(--k);animation:fala 1.4s ease-out infinite}
+  @keyframes mig{50%{opacity:.35}}
+  @keyframes fala{from{transform:scale(1);opacity:.6}to{transform:scale(2.6);opacity:0}}
+  @media(prefers-reduced-motion:reduce){.kr.zy,.kr.zy::after{animation:none}}
+  .tm{position:absolute;left:0;top:calc(100% + 8px);width:270px;background:#fff;color:#0f172a;border-radius:14px;padding:6px;box-shadow:0 12px 32px rgba(15,23,42,.28);z-index:8;text-align:left}
+  .tm button{display:flex;align-items:center;gap:11px;width:100%;border:0;background:transparent;border-radius:10px;padding:10px;text-align:left;cursor:pointer}
+  .tm button:hover{background:#f1f5f9}.tm button.on{background:#e8f0f8}
+  .tm b{display:block;font-size:14px}.tm .sub{display:block}.tm i{margin-left:auto;font-style:normal;font-weight:700;color:#004a92}
+  .tw{display:flex;align-items:center;gap:8px}
   main{padding:10px 10px calc(40px + env(safe-area-inset-bottom))}
   .card{background:#fff;border-radius:12px;padding:12px;margin-bottom:10px;border:1px solid transparent;box-shadow:0 1px 2px rgba(0,0,0,.06)}
   .card.bad{border-color:#dc2626;background:#fef2f2}
@@ -370,7 +384,7 @@ function vHist(){const q=norm(S.hq.trim()),l=S.d.log.filter(x=>!q||norm(`${x.gos
 
 /* ── Ustawienia ── */
 function vUst(){const u=S.d.ust;if(!S.swieze)return'<div class="empty">Ładowanie…</div>';S.ustOk=true;setTimeout(()=>{notatka();widoczne();serwis();},0);
-  return`<div class="card"><b>Tryb</b><div class="row" style="margin:8px 0">${[['STOP','Stop'],['TEST','Test'],['LIVE','Na żywo']].map(([v,n])=>`<button class="btn ${S.d.tryb===v?'on':''}" onclick="oknoTryb('${v}')">${n}</button>`).join('')}</div>
+  return`<div class="card"><b>Tryb</b><div class="row" style="margin:8px 0">${['LIVE','TEST','STOP'].map(v=>`<button class="btn tw ${S.d.tryb===v?'on':''}" onclick="oknoTryb('${v}')">${S.d.tryb===v?kropka(v,1):`<span class="kr" style="--k:${TR[v][2]}"></span>`}${TR[v][0]}</button>`).join('')}</div>
     <div class="sub">Test: wszystkie wiadomości przychodzą na Twój adres, o tych samych porach co na żywo. Limit Gmaila na dziś: zostało ${S.d.limit}.</div></div>
   <div class="card"><label>Nadawca (e-mail)<input class="in" id="uN" value="${esc(u.NADAWCA)}"></label>${S.d.nadawcaOk?'':'<div class="warn">Gmail nie ma jeszcze zgody na ten adres. Dodaj go: Gmail → Ustawienia → Konta → Wyślij pocztę jako.</div>'}
     <label>Nazwa nadawcy<input class="in" id="uZ" value="${esc(u.NAZWA)}"></label>
@@ -403,9 +417,15 @@ function notatka(){const a=el('sa')&&S.d.apt.find(a=>a.obkId===el('sa').value);i
 async function zapiszNotatke(){const o=el('sa').value,info=el('si').value.trim();try{S.wer++;await call('ustaw',{apt:[{obkId:o,info}]});const a=S.d.apt.find(a=>a.obkId===o);a.info=info;S.wer++;toast('Zapisano notatkę');}catch(e){toast('Nie udało się: '+e.message);}}
 function ustaw(){const v=i=>document.getElementById(i).value;const ust={NADAWCA:v('uN'),NAZWA:v('uZ'),TEST_EMAIL:v('uT'),ALERT_EMAIL:v('uA'),JEZYK:v('uJ'),TEST_TEL:v('uW')};act('Zapisuję…',async()=>{await call('ustaw',{ust});Object.assign(S.d.ust,ust);},'Zapisano');}
 function ustawKody(){const apt=[...document.querySelectorAll('.kod')].map(e=>({obkId:e.dataset.o,kod:e.value}));act('Zapisuję…',async()=>{await call('ustaw',{apt});apt.forEach(x=>{const a=S.d.apt.find(a=>a.obkId===x.obkId);if(a)a.kod=x.kod.trim();});},'Zapisano kody');}
+const TR={LIVE:['LIVE','#4ade80','#16a34a','Wiadomości idą do gości'],TEST:['Test','#fbbf24','#d97706','Wszystko przychodzi tylko do Ciebie'],STOP:['Stop','#f87171','#dc2626','Nic nie jest wysyłane']};
+const kropka=(v,c)=>`<span class="kr ${v==='LIVE'?'zy':''}" style="--k:${TR[v][c]}"></span>`;
+function menuTryb(){const v=S.d.tryb;return`<div class="tryb"><button class="mode" id="tb" aria-haspopup="true" aria-expanded="${!!S.tm}" aria-label="Tryb wysyłki: ${TR[v][0]}" onclick="S.tm=!S.tm;render();document.getElementById('tb').focus()">${kropka(v,1)}${TR[v][0]}<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5"/></svg></button>
+  ${S.tm?`<div class="tm">${['LIVE','TEST','STOP'].map(x=>`<button class="${x===v?'on':''}" aria-pressed="${x===v}" onclick="S.tm=false;render();oknoTryb('${x}')">${x===v?kropka(x,2):`<span class="kr" style="--k:${TR[x][2]}"></span>`}<span><b>${TR[x][0]}</b><span class="sub">${TR[x][3]}</span></span>${x===v?'<i>✓</i>':''}</button>`).join('')}</div>`:''}</div>`;}
+document.addEventListener('click',e=>{if(S.tm&&e.target.isConnected&&!e.target.closest('.tryb')){S.tm=false;render();}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.tm){S.tm=false;render();document.getElementById('tb').focus();}});
 function oknoTryb(t){if(t===S.d.tryb)return;const on=S.d.kamp.filter(k=>k.wl).length;
   const o={LIVE:['Włączyć wysyłkę do gości?',`Włączone kampanie: ${on} z ${S.d.kamp.length}. Zaraz po włączeniu wyłącz te same kampanie w mailingu Previo, inaczej goście dostaną wiadomości dwa razy.`],TEST:['Przejść w tryb testowy?','Goście nic nie dostaną. Kopie przyjdą na Twój adres.'],STOP:['Zatrzymać wysyłkę?','Goście przestaną dostawać kody z tej aplikacji.']}[t];
-  S.mod={h:`<b>${o[0]}</b><p>${o[1]}</p><div class="row" style="justify-content:flex-end"><button class="btn" onclick="zamknij()">Anuluj</button><button class="btn pri" onclick="zamknij();act('Zapisuję…',async()=>{await call('tryb',{tryb:'${t}'});S.d.tryb='${t}';})">${{LIVE:'Włącz na żywo',TEST:'Włącz test',STOP:'Zatrzymaj'}[t]}</button></div>`};modal();}
+  S.mod={h:`<b>${o[0]}</b><p>${o[1]}</p><div class="row" style="justify-content:flex-end"><button class="btn" onclick="zamknij()">Anuluj</button><button class="btn pri" onclick="zamknij();act('Zapisuję…',async()=>{await call('tryb',{tryb:'${t}'});S.d.tryb='${t}';})">${{LIVE:'Włącz LIVE',TEST:'Włącz test',STOP:'Zatrzymaj'}[t]}</button></div>`};modal();}
 function rozlacz(){try{localStorage.removeItem(PAM);}catch(e){}S.d=null;S.swieze=true;S.cfg=true;render();}
 function polacz(){const u=document.getElementById('cu').value.trim(),k=document.getElementById('ck').value.trim();
   if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(u))return toast('URL ma wyglądać tak: https://script.google.com/macros/s/…/exec');
@@ -415,8 +435,8 @@ function render(){
   const a=document.getElementById('app');
   if(S.cfg||!ls('wd_url')||!ls('wd_key')){a.innerHTML=`<main class="wrap" style="max-width:480px;padding-top:30px"><div class="card"><h1 class="logo" style="margin:4px 0 14px"><img src="otvconnect-logo.png?v=2" alt="OTV Connect" style="height:44px"></h1><label>URL aplikacji (…/exec)<input id="cu" class="in" value="${esc(ls('wd_url'))}"></label><label>Klucz<input id="ck" class="in" type="password" autocomplete="off"></label><button class="btn pri" onclick="polacz()">Połącz</button></div></main>`;return;}
   if(!S.d){a.innerHTML=`<main class="wrap"><div class="empty">${S.err?esc(S.err)+'<br><br><button class="btn" onclick="boot()">Spróbuj ponownie</button> <button class="btn" onclick="rozlacz()">Zmień URL lub klucz</button>':'Ładowanie…'}</div></main>`;return;}
-  const d=S.d,min=d.ok?Math.round((Date.now()-d.ok)/60000):null,m={LIVE:['Na żywo','#dcfce7','#166534'],TEST:['Test','#fef3c7','#92400e'],STOP:['Stop','#fee2e2','#991b1b']}[d.tryb];
-  a.innerHTML=`<header><div class="wrap"><div class="brand"><button class="mode" style="background:${m[1]};color:${m[2]}" onclick="tab('ust')">${m[0]}</button><h1 class="logo"><img src="otvconnect-logo-w.png" alt="OTV Connect"></h1><button class="hb" id="kolko" aria-label="Odśwież" onclick="boot()">${S.load?'…':'↻'}</button></div>
+  const d=S.d,min=d.ok?Math.round((Date.now()-d.ok)/60000):null;
+  a.innerHTML=`<header><div class="wrap"><div class="brand">${menuTryb()}<h1 class="logo"><img src="otvconnect-logo-w.png" alt="OTV Connect"></h1><button class="hb" id="kolko" aria-label="Odśwież" onclick="boot()">${S.load?'…':'↻'}</button></div>
     <nav class="seg">${[['dzis','Goście'],['kamp','Kampanie'],['hist','Historia'],['ust','Ustawienia']].map(([k,n])=>`<button class="${S.tab===k?'on':''}" onclick="tab('${k}')">${n}</button>`).join('')}</nav></div></header>
     <main class="wrap">${!S.swieze&&!S.err?'<div class="sub" style="margin:0 4px 8px">Pokazuję ostatnio zapisaną listę, pobieram nową…</div>':''}${S.busy?`<div class="warn">${esc(S.busy)}</div>`:''}${S.err?`<div class="warn err">${esc(S.err)}</div>`:''}
     ${d.tryb!=='STOP'&&(min===null||min>10)?`<div class="warn err">Od ${min===null?'uruchomienia':min+' min'} brak danych z Previo, wiadomości nie wychodzą. ${esc(d.blad.slice(20))}</div>`:''}
