@@ -79,7 +79,7 @@ const arg=v=>esc(JSON.stringify(String(v??'')));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l');
 const cfg=()=>({url:localStorage.getItem('om_url')||'',key:localStorage.getItem('om_key')||''});
 
-const S={app:localStorage.getItem('dp_app_mode')||'dp',omDays:42,omF:'todo',omDate:'',omLang:(()=>{try{return localStorage.getItem('om_lang2')||'auto'}catch(e){return'auto'}})(),omQ:'',omOs:{},omBusy:'',delKey:'',om:[],lf:'wait',man:{klient:'',opis:'',kwota:''},mode:'in',day:dk(new Date()),q:'',form:null,busy:false,resv:[],items:[],loading:false,checking:false,error:'',ts:0};
+const S={app:localStorage.getItem('dp_app_mode')||'dp',omDays:42,omF:'todo',omDate:'',omDK:'in',omLang:(()=>{try{return localStorage.getItem('om_lang2')||'auto'}catch(e){return'auto'}})(),omQ:'',omOs:{},omBusy:'',delKey:'',om:[],lf:'wait',man:{klient:'',opis:'',kwota:''},mode:'in',day:dk(new Date()),q:'',form:null,busy:false,resv:[],items:[],loading:false,checking:false,error:'',ts:0};
 try{const c=JSON.parse(localStorage.getItem(LS_DATA)||'null');if(c){S.resv=c.resv||[];S.items=c.items||[];S.om=c.om||[];S.ts=c.ts||0;}}catch(e){}
 
 async function call(action,params={},retry=true){
@@ -297,7 +297,7 @@ function omSetDays(v){S.omDays=+v||42;render();}
 let oqt=null;
 function omSetQ(v){S.omQ=v;clearTimeout(oqt);oqt=setTimeout(()=>{render();const el=document.getElementById('oq');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},200);}
 function omSetOs(rez,apt,v){S.omOs[rez+'|'+apt]=Math.max(0,parseInt(v,10)||0);render();}
-function omPickDate(sel){const d=document.getElementById('omDatePick');sel.value=S.omDate;if(d.showPicker){try{d.showPicker();return;}catch(e){}}d.style.pointerEvents='auto';d.focus();d.click();}
+function omPickDate(sel){const d=document.getElementById('omDatePick');sel.value=S.omDate?S.omDK+':'+S.omDate:'';if(d.showPicker){try{d.showPicker();return;}catch(e){}}d.style.pointerEvents='auto';d.focus();d.click();}
 const OM_CITY_URL='https://www.bip.krakow.pl/?news_id=268255';
 const OM_CITY={en:'Official information from the City of Kraków about the tourist tax (opłata miejscowa) from 1 January 2027 (page in Polish):',
  pl:'Oficjalny komunikat Urzędu Miasta Krakowa o opłacie miejscowej od 1 stycznia 2027 r.:',
@@ -308,6 +308,8 @@ function omCityInfo(btn){const l=S.omLang==='auto'?'en':S.omLang;const t=(OM_CIT
   const ok=()=>{const o=btn.innerHTML;btn.innerHTML='✓ Skopiowano – wklej gościowi';setTimeout(()=>btn.innerHTML=o,1400);};
   if(navigator.clipboard)navigator.clipboard.writeText(t).then(ok).catch(()=>prompt('Skopiuj:',t));else prompt('Skopiuj:',t);}
 function omSetDate(v){S.omDate=v||'';render();}
+function omDateSel(sel){const v=sel.value;if(!v){S.omDate='';return render();}const [k,d]=v.split(':');
+  if(k==='pick'){S.omDK=d;omPickDate(sel);return;}S.omDK=k;S.omDate=d;render();}
 function omSetLang(v){S.omLang=v;try{localStorage.setItem('om_lang2',v);}catch(e){}render();}
 const OM_TXT={
  en:{subj:'Kraków city tax',hi:n=>`Hi ${n},`,hiN:'Hello,',stay:'We hope you are enjoying your stay!',
@@ -359,7 +361,7 @@ const OM_REM={
 function omMsg(rez,apt,rem){
   const r=findRow(rez,apt),it=S.om.find(i=>i.rez===rez&&i.apt===apt);if(!r||!it||!it.link)return null;
   const L1=OM_TXT[omLangFor(r)]?omLangFor(r):'en',T=OM_TXT[L1],today=dk(new Date());
-  const during=r.od<today&&today<r.do;
+  const during=r.od<today&&today<=r.do;
   const n=omNights(r.od,r.do),o=+it.osoby||+r.osoby||1,k=(+it.kwota||n*o*OM_RATE).toFixed(2).replace(/\.00$/,'');
   const first=String(r.gosc||'').trim().split(/\s+/)[0]||'';
   const lines=[first?T.hi(first):T.hiN,''];
@@ -382,7 +384,7 @@ const plain=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace
 function omSmsText(rez,apt){
   const r=findRow(rez,apt),it=S.om.find(i=>i.rez===rez&&i.apt===apt);if(!r||!it)return null;
   const L1=OM_SMS[omLangFor(r)]?omLangFor(r):'en',T=OM_SMS[L1],today=dk(new Date());
-  const during=r.od<today&&today<r.do;
+  const during=r.od<today&&today<=r.do;
   const n=omNights(r.od,r.do),o=+it.osoby||+r.osoby||1,k=(+it.kwota||n*o*OM_RATE).toFixed(2).replace(/\.00$/,'');
   const ch=/booking/i.test(r.kanal)?'Booking.com':/airbnb/i.test(r.kanal)?'Airbnb':'';
   return T.t(plain(omSig(r.apt)),ch?T.app(ch):T.mail,k,during);
@@ -481,10 +483,10 @@ function renderOm(){
   const today=dk(new Date());
   const end=dk(new Date(Date.now()+S.omDays*864e5));
   const q=norm(S.omQ.trim());
-  let list=rows().filter(r=>r.do>today&&r.do>OM_START);
+  let list=rows().filter(r=>(S.omDate&&S.omDK==='out'?r.do>=today:r.do>today)&&r.do>OM_START);
   if(q)list=list.filter(r=>norm(`${r.gosc} ${r.resId} ${r.voucher} ${r.apt}`).includes(q)||(q.replace(/\s/g,'').length>=4&&`${r.resId}|${r.voucher}`.toLowerCase().includes(q.replace(/\s/g,''))));
   else if(!S.omDate)list=list.filter(r=>r.od<=end);
-  if(S.omDate)list=list.filter(r=>r.od===S.omDate);
+  if(S.omDate)list=list.filter(r=>S.omDK==='out'?r.do===S.omDate:r.od===S.omDate);
   const prep=list.map(r=>{
     const it=omItem(r);const has=it&&it.link;
     const st=has?status(it)[3]:'none';
@@ -501,7 +503,7 @@ function renderOm(){
   const paidSum=prep.filter(p=>p.st==='paid').reduce((a,p)=>a+p.kw,0);
   const potSum=prep.reduce((a,p)=>a+(+p.kw||0),0),leftSum=Math.max(0,potSum-paidSum);const zl=v=>v.toFixed(2).replace('.',',')+' zł';
   const fb=(k,l)=>`<button class="btn" style="padding:6px 2px;line-height:1.15;font-size:12px;min-width:0;${S.omF===k?'background:#0f766e;color:#fff;border-color:#0f766e':''}" onclick="omSetF('${k}')">${l}<br><b style="font-size:16px">${cnt[k]}</b></button>`;
-  const byDay={};vis.forEach(p=>{(byDay[p.r.od]=byDay[p.r.od]||[]).push(p);});
+  const dKey=p=>(S.omDate&&S.omDK==='out')?p.r.do:p.r.od;const byDay={};vis.forEach(p=>{(byDay[dKey(p)]=byDay[dKey(p)]||[]).push(p);});
   const dn=k=>['nd','pn','wt','śr','cz','pt','sb'][new Date(k+'T00:00:00').getDay()];
   const days=Object.keys(byDay).sort().map(day=>{
     const cards=byDay[day].map(p=>{
@@ -522,15 +524,19 @@ function renderOm(){
           <div class="acts" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px"><span class="badge" style="background:${bg};color:${fg};align-self:center;margin-right:auto">${l}</span>${acts}</div>`;
       }
       return`<div class="card st-${st}"><div class="top"><div><div><span class="apt">${esc(r.apt)}</span> · ${r.gosc?`<span class="cp" data-t="${esc(r.gosc)}" onclick="cpT(this,event)">${esc(r.gosc)}</span>`:'—'}</div>
-        <div class="sub">${r.od<today&&today<r.do?'<b style="color:#0f766e">w trakcie pobytu</b> · ':''}${r.kraj?esc(r.kraj)+' · ':''}${esc(r.kanal)} · <span class="cp" data-t="${esc(r.voucher||r.resId)}" onclick="cpT(this,event)">${esc(r.voucher||r.resId)}</span> · ${fd(r.od)} → ${fd(r.do)} · ${noce} noc${noce===1?'':noce<5?'e':'y'} płatne · ${os} os.</div></div>
+        <div class="sub">${r.od<today&&today<=r.do?'<b style="color:#0f766e">w trakcie pobytu</b> · ':''}${r.kraj?esc(r.kraj)+' · ':''}${esc(r.kanal)} · <span class="cp" data-t="${esc(r.voucher||r.resId)}" onclick="cpT(this,event)">${esc(r.voucher||r.resId)}</span> · ${fd(r.od)} → ${fd(r.do)} · ${noce} noc${noce===1?'':noce<5?'e':'y'} płatne · ${os} os.</div></div>
         <b style="white-space:nowrap">${kw.toFixed(2).replace('.',',')} zł</b></div>${body}</div>`;
     }).join('');
     return`<div class="info" style="margin-top:12px"><b>${dn(day)} ${fd(day)}</b><span>opłacone ${byDay[day].filter(p=>p.st==='paid').length}/${byDay[day].length}</span></div>${cards}`;
   }).join('');
   return`<div style="display:grid;grid-template-columns:repeat(4,1fr);margin:2px 0 8px;gap:6px">${fb('todo','Do wysłania')}${fb('sent','Wysłano')}${fb('paid','Opłacone')}${fb('all','Wszystkie')}</div>
     <div style="display:flex;gap:8px;margin:0 0 8px">
-      <label class="omSel"><span>Przyjazd</span><select onchange="this.value==='pick'?omPickDate(this):omSetDate(this.value)">
-        ${(()=>{const tm=dk(new Date(Date.now()+864e5));const cust=S.omDate&&S.omDate!==today&&S.omDate!==tm;return[['','Wszystkie'],[today,'Dziś'],[tm,'Jutro']].map(([v,l])=>`<option value="${v}"${S.omDate===v?' selected':''}>${l}</option>`).join('')+(cust?`<option value="${S.omDate}" selected>${fd(S.omDate)}</option>`:'')+'<option value="pick">Wybierz datę…</option>';})()}
+      <label class="omSel"><span>Data</span><select onchange="omDateSel(this)">
+        ${(()=>{const tm=dk(new Date(Date.now()+864e5));const cur=S.omDate?S.omDK+':'+S.omDate:'';
+          const o=(v,l)=>`<option value="${v}"${cur===v?' selected':''}>${l}</option>`;
+          const cust=S.omDate&&S.omDate!==today&&S.omDate!==tm;
+          return o('','Wszystkie')+`<optgroup label="Przyjazd">${o('in:'+today,'Przyjazd dziś')}${o('in:'+tm,'Przyjazd jutro')}${cust&&S.omDK==='in'?o(cur,'Przyjazd '+fd(S.omDate)):''}<option value="pick:in">Przyjazd – wybierz datę…</option></optgroup>`
+            +`<optgroup label="Wyjazd">${o('out:'+today,'Wyjazd dziś')}${o('out:'+tm,'Wyjazd jutro')}${cust&&S.omDK==='out'?o(cur,'Wyjazd '+fd(S.omDate)):''}<option value="pick:out">Wyjazd – wybierz datę…</option></optgroup>`;})()}
       </select></label>
       <label class="omSel"><span>Język</span><select onchange="omSetLang(this.value)">
         ${[['auto','Auto (kraj)'],['en','EN'],['pl','PL'],['de','DE'],['ua','UA'],['ar','AR']].map(([v,l])=>`<option value="${v}"${S.omLang===v?' selected':''}>${l}</option>`).join('')}
