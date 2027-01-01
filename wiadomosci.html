@@ -118,7 +118,7 @@ function kopiujNr(v,cicho){if(navigator.clipboard)navigator.clipboard.writeText(
 function nrLink(nr,kanal,apt){if(!nr)return'';const u=otaUrl(nr,kanal,apt);
   return u?`<a class="nr" href="${esc(u)}" target="_blank" rel="noopener noreferrer" title="Otwórz w ${/air/i.test(kanal)?'Airbnb':'Booking.com'}" onclick="kopiujNr(${A(nr)},true)">${esc(nr)} ↗</a>`:`<button class="nr" title="Kopiuj numer" onclick="kopiujNr(${A(nr)})">${esc(nr)}</button>`;}
 // Oryginalne ikony serwisów (ładowane z sieci); bez połączenia zostaje napis.
-const IKONA={'Booking.com':'www.booking.com','Airbnb':'www.airbnb.com'};
+const IKONA={'Booking.com':'www.booking.com','Airbnb':'www.airbnb.com','Profitroom':'www.profitroom.com'};
 const kanalNap=k=>{const c=KANAL[k]||KANAL['Własna'];return`<span class="badge" style="background:${c[0]};color:${c[1]}">${esc(k)}</span>`;};
 const kanalIk=k=>IKONA[k]?`<img class="ki" src="https://www.google.com/s2/favicons?domain=${IKONA[k]}&sz=128" alt="${esc(k)}" title="${esc(k)}" width="26" height="26" referrerpolicy="no-referrer" onerror="this.outerHTML=kanalNap(this.alt)">`:kanalNap(k);
 const POLA=['imie','gosc','apartament','przyjazd','wyjazd','noce','osoby','nr','kod'];
