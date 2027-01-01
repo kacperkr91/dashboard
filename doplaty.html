@@ -298,6 +298,15 @@ let oqt=null;
 function omSetQ(v){S.omQ=v;clearTimeout(oqt);oqt=setTimeout(()=>{render();const el=document.getElementById('oq');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},200);}
 function omSetOs(rez,apt,v){S.omOs[rez+'|'+apt]=Math.max(0,parseInt(v,10)||0);render();}
 function omPickDate(sel){const d=document.getElementById('omDatePick');sel.value=S.omDate;if(d.showPicker){try{d.showPicker();return;}catch(e){}}d.style.pointerEvents='auto';d.focus();d.click();}
+const OM_CITY_URL='https://www.bip.krakow.pl/?news_id=268255';
+const OM_CITY={en:'Official information from the City of Kraków about the tourist tax (opłata miejscowa) from 1 January 2027 (page in Polish):',
+ pl:'Oficjalny komunikat Urzędu Miasta Krakowa o opłacie miejscowej od 1 stycznia 2027 r.:',
+ de:'Offizielle Information der Stadt Krakau zur Kurtaxe (opłata miejscowa) ab 1. Januar 2027 (Seite auf Polnisch):',
+ ua:'Офіційна інформація міста Краків про туристичний збір (opłata miejscowa) з 1 січня 2027 р. (сторінка польською):',
+ ar:'المعلومات الرسمية لمدينة كراكوف حول رسوم السياحة (opłata miejscowa) اعتباراً من 1 يناير 2027 (الصفحة باللغة البولندية):'};
+function omCityInfo(btn){const l=S.omLang==='auto'?'en':S.omLang;const t=(OM_CITY[l]||OM_CITY.en)+'\n'+OM_CITY_URL;
+  const ok=()=>{const o=btn.innerHTML;btn.innerHTML='✓ Skopiowano – wklej gościowi';setTimeout(()=>btn.innerHTML=o,1400);};
+  if(navigator.clipboard)navigator.clipboard.writeText(t).then(ok).catch(()=>prompt('Skopiuj:',t));else prompt('Skopiuj:',t);}
 function omSetDate(v){S.omDate=v||'';render();}
 function omSetLang(v){S.omLang=v;try{localStorage.setItem('om_lang2',v);}catch(e){}render();}
 const OM_TXT={
@@ -528,6 +537,7 @@ function renderOm(){
       </select></label>
     </div>
     <input type="date" id="omDatePick" style="position:absolute;opacity:0;width:1px;height:1px;pointer-events:none" onchange="omSetDate(this.value)">
+    <div style="margin:0 0 8px"><button class="btn" style="width:100%;text-align:left;display:flex;align-items:center;gap:8px" onclick="omCityInfo(this)"><span>🏛</span><span style="flex:1">Oficjalna informacja miasta – kopiuj link dla gościa</span><span class="sub" style="margin:0">${(S.omLang==='auto'?'EN':S.omLang.toUpperCase())}</span></button></div>
     <div class="info"><span>Stawka ${OM_RATE} zł / os. / noc, noce od 01.01.2027</span><span>Łącznie: <b>${zl(potSum)}</b> · opłacone: <b style="color:#166534">${zl(paidSum)}</b> · zostało: <b style="color:#b45309">${zl(leftSum)}</b>${S.error?` · <span class="err">⚠ ${esc(S.error)}</span>`:''}</span></div>
     ${vis.length?days:`<div class="empty">${S.loading&&!S.resv.length?'Ładowanie…':'Brak rezerwacji w tym widoku.'}</div>`}`;
 }
