@@ -55,6 +55,7 @@
   .cfg{max-width:480px;margin:30px auto;background:#fff;border-radius:12px;padding:16px}
   .cfg input{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:9px;margin:4px 0 12px;font-size:15px}
 .cp{cursor:pointer;border-bottom:1px dashed #94a3b8;-webkit-tap-highlight-color:transparent}.cp:active{opacity:.6}.cpd{background:#dcfce7;border-bottom-color:#16a34a;border-radius:4px}.cpd::after{content:' ✓ skopiowano';color:#15803d;font-size:11px;font-weight:600}
+.omSel{flex:1;display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:0 8px;min-width:0}.omSel span{font-size:12px;color:#64748b;white-space:nowrap}.omSel select{flex:1;min-width:0;border:0;background:transparent;font-size:15px;padding:9px 0;font-weight:600;color:#0f172a;-webkit-appearance:auto}
 </style>
 </head>
 <body>
@@ -291,6 +292,7 @@ function omSetDays(v){S.omDays=+v||42;render();}
 let oqt=null;
 function omSetQ(v){S.omQ=v;clearTimeout(oqt);oqt=setTimeout(()=>{render();const el=document.getElementById('oq');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},200);}
 function omSetOs(rez,apt,v){S.omOs[rez+'|'+apt]=Math.max(0,parseInt(v,10)||0);render();}
+function omPickDate(sel){const d=document.getElementById('omDatePick');sel.value=S.omDate;if(d.showPicker){try{d.showPicker();return;}catch(e){}}d.style.pointerEvents='auto';d.focus();d.click();}
 function omSetDate(v){S.omDate=v||'';render();}
 function omSetLang(v){S.omLang=v;try{localStorage.setItem('om_lang2',v);}catch(e){}render();}
 const OM_TXT={
@@ -480,8 +482,15 @@ function renderOm(){
     return`<div class="info" style="margin-top:12px"><b>${dn(day)} ${fd(day)}</b><span>opłacone ${byDay[day].filter(p=>p.st==='paid').length}/${byDay[day].length}</span></div>${cards}`;
   }).join('');
   return`<div class="row" style="margin:2px 0 8px;gap:6px">${fb('todo','Do wysłania')}${fb('sent','Wysłano')}${fb('paid','Opłacone')}${fb('all','Wszystkie')}</div>
-    <div class="row" style="margin:0 0 8px;gap:6px;align-items:center;flex-wrap:wrap"><span class="sub" style="margin:0">Przyjazd:</span>${[['','Wszystkie'],[today,'Dziś'],[dk(new Date(Date.now()+864e5)),'Jutro']].map(([v,l])=>`<button class="btn" style="${S.omDate===v?'background:#0f766e;color:#fff;border-color:#0f766e':''}" onclick="omSetDate('${v}')">${l}</button>`).join('')}<input type="date" value="${S.omDate&&S.omDate!==today&&S.omDate!==dk(new Date(Date.now()+864e5))?S.omDate:''}" onchange="omSetDate(this.value)" style="padding:7px 8px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;${S.omDate&&S.omDate!==today&&S.omDate!==dk(new Date(Date.now()+864e5))?'background:#0f766e;color:#fff;border-color:#0f766e':''}"></div>
-    <div class="row" style="margin:0 0 8px;gap:6px;align-items:center"><span class="sub" style="margin:0">Język wiadomości:</span>${['auto','en','pl','de','ua','ar'].map(l=>`<button class="btn" style="${S.omLang===l?'background:#0f766e;color:#fff;border-color:#0f766e':''}" onclick="omSetLang('${l}')">${l==='auto'?'Auto (kraj)':l.toUpperCase()}</button>`).join('')}</div>
+    <div style="display:flex;gap:8px;margin:0 0 8px">
+      <label class="omSel"><span>Przyjazd</span><select onchange="this.value==='pick'?omPickDate(this):omSetDate(this.value)">
+        ${(()=>{const tm=dk(new Date(Date.now()+864e5));const cust=S.omDate&&S.omDate!==today&&S.omDate!==tm;return[['','Wszystkie'],[today,'Dziś'],[tm,'Jutro']].map(([v,l])=>`<option value="${v}"${S.omDate===v?' selected':''}>${l}</option>`).join('')+(cust?`<option value="${S.omDate}" selected>${fd(S.omDate)}</option>`:'')+'<option value="pick">Wybierz datę…</option>';})()}
+      </select></label>
+      <label class="omSel"><span>Język</span><select onchange="omSetLang(this.value)">
+        ${[['auto','Auto (kraj)'],['en','EN'],['pl','PL'],['de','DE'],['ua','UA'],['ar','AR']].map(([v,l])=>`<option value="${v}"${S.omLang===v?' selected':''}>${l}</option>`).join('')}
+      </select></label>
+    </div>
+    <input type="date" id="omDatePick" style="position:absolute;opacity:0;width:1px;height:1px;pointer-events:none" onchange="omSetDate(this.value)">
     <div class="info"><span>Stawka ${OM_RATE} zł / os. / noc, noce od 01.01.2027</span><span>Łącznie: <b>${zl(potSum)}</b> · opłacone: <b style="color:#166534">${zl(paidSum)}</b> · zostało: <b style="color:#b45309">${zl(leftSum)}</b>${S.error?` · <span class="err">⚠ ${esc(S.error)}</span>`:''}</span></div>
     ${vis.length?days:`<div class="empty">${S.loading&&!S.resv.length?'Ładowanie…':'Brak rezerwacji w tym widoku.'}</div>`}`;
 }
