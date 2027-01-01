@@ -6,36 +6,38 @@
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <title>OTV Connect</title>
-<link rel="manifest" href="wiadomosci.webmanifest?v=3">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-wd-192.png?v=3">
-<link rel="apple-touch-icon" href="apple-touch-icon-wd.png?v=3">
+<link rel="manifest" href="wiadomosci.webmanifest?v=4">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-wd-192.png?v=4">
+<link rel="apple-touch-icon" href="apple-touch-icon-wd.png?v=4">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="OTV Connect">
-<meta name="theme-color" content="#145296">
+<meta name="theme-color" content="#004a92">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
 <style>
   *{box-sizing:border-box}
-  body{margin:0;font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:#f1f5f9;color:#0f172a}
+  body{margin:0;font:15px/1.4 "DM Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:#f1f5f9;color:#0f172a}
   button,input,select,textarea{font:inherit;color:inherit}
-  header{position:sticky;top:0;z-index:5;background:#145296;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}
+  header{position:sticky;top:0;z-index:5;background:#004a92;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}
   .wrap{max-width:900px;margin:0 auto}
   .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
   .sp{justify-content:space-between}
   h1{font-size:17px;margin:0}
   .logo img{display:block;height:36px;width:auto}
-  .seg{display:flex;background:rgba(255,255,255,.16);border-radius:10px;padding:3px;margin-top:8px}
-  .seg button{flex:1;border:0;background:transparent;color:#fff;padding:8px 6px;border-radius:8px;font-size:14px}
-  .seg button.on{background:#fff;color:#145296;font-weight:700}
-  .hb{border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:10px;padding:7px 11px}
+  .brand{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}.brand .logo img{height:28px}.brand>:first-child{justify-self:start}.brand>:last-child{justify-self:end}
+  .seg{display:flex;background:rgba(255,255,255,.18);border-radius:10px;padding:3px;margin-top:8px}
+  .seg button{flex:1;border:0;background:transparent;color:#fff;padding:8px 4px;border-radius:8px;font-size:14px;font-weight:600}
+  .seg button.on{background:#fff;color:#004a92;font-weight:700}
+  .hb{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:10px;padding:7px 11px}
   .mode{border-radius:10px;padding:4px 10px;font-size:13px;font-weight:700;border:0}
   main{padding:10px 10px calc(40px + env(safe-area-inset-bottom))}
-  .card{background:#fff;border-radius:12px;padding:12px;margin-bottom:10px;border:1px solid #e2e8f0}
+  .card{background:#fff;border-radius:12px;padding:12px;margin-bottom:10px;border:1px solid transparent;box-shadow:0 1px 2px rgba(0,0,0,.06)}
   .card.bad{border-color:#dc2626;background:#fef2f2}
   .sub{font-size:13px;color:#475569}
   .btn{border:1px solid #cbd5e1;background:#fff;border-radius:9px;padding:8px 12px;font-size:14px;cursor:pointer}
-  .btn.pri{background:#145296;border-color:#145296;color:#fff;font-weight:600}
+  .btn.pri{background:#004a92;border-color:#004a92;color:#fff;font-weight:600}
   .btn.del{color:#b91c1c;border-color:#fecaca}
-  .btn.on{background:#145296;color:#fff;border-color:#145296}
+  .btn.on{background:#004a92;color:#fff;border-color:#004a92}
   .btn:disabled{opacity:.5}
   .btn.s{padding:6px 9px;font-size:13px}
   .msg{border-top:1px solid #e2e8f0;margin-top:9px;padding-top:9px}
@@ -56,7 +58,7 @@
   .kal{display:flex;border:1px solid #cbd5e1;border-radius:9px;background:#fff;overflow:hidden;min-width:0}
   .kal button{border:0;background:transparent;font-size:20px;padding:0 12px;cursor:pointer}
   .kal input{border:0;background:transparent;flex:1;min-width:0;text-align:center;font-size:15px;padding:8px 0}
-  .kal.on{background:#145296;border-color:#145296;color:#fff}
+  .kal.on{background:#004a92;border-color:#004a92;color:#fff}
   .kal.on input{color-scheme:dark}
   @media(max-width:400px){.dni{grid-template-columns:1fr 1fr}.kal{grid-column:1/-1}.kal input{padding:10px 0}}
   .rooms{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 10px}
@@ -398,10 +400,10 @@ function polacz(){const u=document.getElementById('cu').value.trim(),k=document.
 
 function render(){
   const a=document.getElementById('app');
-  if(S.cfg||!ls('wd_url')||!ls('wd_key')){a.innerHTML=`<main class="wrap" style="max-width:480px;padding-top:30px"><div class="card"><h1 class="logo" style="margin:4px 0 14px"><img src="otvconnect-logo.png" alt="OTV Connect" style="height:44px"></h1><label>URL aplikacji (…/exec)<input id="cu" class="in" value="${esc(ls('wd_url'))}"></label><label>Klucz<input id="ck" class="in" type="password" autocomplete="off"></label><button class="btn pri" onclick="polacz()">Połącz</button></div></main>`;return;}
+  if(S.cfg||!ls('wd_url')||!ls('wd_key')){a.innerHTML=`<main class="wrap" style="max-width:480px;padding-top:30px"><div class="card"><h1 class="logo" style="margin:4px 0 14px"><img src="otvconnect-logo.png?v=2" alt="OTV Connect" style="height:44px"></h1><label>URL aplikacji (…/exec)<input id="cu" class="in" value="${esc(ls('wd_url'))}"></label><label>Klucz<input id="ck" class="in" type="password" autocomplete="off"></label><button class="btn pri" onclick="polacz()">Połącz</button></div></main>`;return;}
   if(!S.d){a.innerHTML=`<main class="wrap"><div class="empty">${S.err?esc(S.err)+'<br><br><button class="btn" onclick="boot()">Spróbuj ponownie</button> <button class="btn" onclick="rozlacz()">Zmień URL lub klucz</button>':'Ładowanie…'}</div></main>`;return;}
   const d=S.d,min=d.ok?Math.round((Date.now()-d.ok)/60000):null,m={LIVE:['Na żywo','#dcfce7','#166534'],TEST:['Test','#fef3c7','#92400e'],STOP:['Stop','#fee2e2','#991b1b']}[d.tryb];
-  a.innerHTML=`<header><div class="wrap"><div class="row sp"><h1 class="logo"><img src="otvconnect-logo-w.png" alt="OTV Connect"></h1><span class="row"><button class="mode" style="background:${m[1]};color:${m[2]}" onclick="tab('ust')">${m[0]}</button><button class="hb" id="kolko" aria-label="Odśwież" onclick="boot()">${S.load?'…':'↻'}</button></span></div>
+  a.innerHTML=`<header><div class="wrap"><div class="brand"><button class="mode" style="background:${m[1]};color:${m[2]}" onclick="tab('ust')">${m[0]}</button><h1 class="logo"><img src="otvconnect-logo-w.png" alt="OTV Connect"></h1><button class="hb" id="kolko" aria-label="Odśwież" onclick="boot()">${S.load?'…':'↻'}</button></div>
     <nav class="seg">${[['dzis','Goście'],['kamp','Kampanie'],['hist','Historia'],['ust','Ustawienia']].map(([k,n])=>`<button class="${S.tab===k?'on':''}" onclick="tab('${k}')">${n}</button>`).join('')}</nav></div></header>
     <main class="wrap">${!S.swieze&&!S.err?'<div class="sub" style="margin:0 4px 8px">Pokazuję ostatnio zapisaną listę, pobieram nową…</div>':''}${S.busy?`<div class="warn">${esc(S.busy)}</div>`:''}${S.err?`<div class="warn err">${esc(S.err)}</div>`:''}
     ${d.tryb!=='STOP'&&(min===null||min>10)?`<div class="warn err">Od ${min===null?'uruchomienia':min+' min'} brak danych z Previo, wiadomości nie wychodzą. ${esc(d.blad.slice(20))}</div>`:''}

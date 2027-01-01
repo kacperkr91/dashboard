@@ -6,10 +6,10 @@
   "scope": "./wiadomosci",
   "display": "standalone",
   "background_color": "#f1f5f9",
-  "theme_color": "#145296",
+  "theme_color": "#004a92",
   "lang": "pl",
   "icons": [
-    { "src": "icon-wd-192.png?v=3", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "icon-wd-512.png?v=3", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "icon-wd-192.png?v=4", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-wd-512.png?v=4", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ]
 }
