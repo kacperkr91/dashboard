@@ -455,7 +455,7 @@ function renderOm(){
     .sort((a,b)=>a.r.od.localeCompare(b.r.od)||a.r.apt.localeCompare(b.r.apt,'pl',{numeric:true}));
   const paidSum=prep.filter(p=>p.st==='paid').reduce((a,p)=>a+p.kw,0);
   const potSum=prep.reduce((a,p)=>a+(+p.kw||0),0),leftSum=Math.max(0,potSum-paidSum);const zl=v=>v.toFixed(2).replace('.',',')+' zł';
-  const fb=(k,l)=>`<button class="btn" style="${S.omF===k?'background:#0f766e;color:#fff;border-color:#0f766e':''}" onclick="omSetF('${k}')">${l} <b>${cnt[k]}</b></button>`;
+  const fb=(k,l)=>`<button class="btn" style="padding:6px 2px;line-height:1.15;font-size:12px;min-width:0;${S.omF===k?'background:#0f766e;color:#fff;border-color:#0f766e':''}" onclick="omSetF('${k}')">${l}<br><b style="font-size:16px">${cnt[k]}</b></button>`;
   const byDay={};vis.forEach(p=>{(byDay[p.r.od]=byDay[p.r.od]||[]).push(p);});
   const dn=k=>['nd','pn','wt','śr','cz','pt','sb'][new Date(k+'T00:00:00').getDay()];
   const days=Object.keys(byDay).sort().map(day=>{
@@ -481,7 +481,7 @@ function renderOm(){
     }).join('');
     return`<div class="info" style="margin-top:12px"><b>${dn(day)} ${fd(day)}</b><span>opłacone ${byDay[day].filter(p=>p.st==='paid').length}/${byDay[day].length}</span></div>${cards}`;
   }).join('');
-  return`<div class="row" style="margin:2px 0 8px;gap:6px">${fb('todo','Do wysłania')}${fb('sent','Wysłano')}${fb('paid','Opłacone')}${fb('all','Wszystkie')}</div>
+  return`<div style="display:grid;grid-template-columns:repeat(4,1fr);margin:2px 0 8px;gap:6px">${fb('todo','Do wysłania')}${fb('sent','Wysłano')}${fb('paid','Opłacone')}${fb('all','Wszystkie')}</div>
     <div style="display:flex;gap:8px;margin:0 0 8px">
       <label class="omSel"><span>Przyjazd</span><select onchange="this.value==='pick'?omPickDate(this):omSetDate(this.value)">
         ${(()=>{const tm=dk(new Date(Date.now()+864e5));const cust=S.omDate&&S.omDate!==today&&S.omDate!==tm;return[['','Wszystkie'],[today,'Dziś'],[tm,'Jutro']].map(([v,l])=>`<option value="${v}"${S.omDate===v?' selected':''}>${l}</option>`).join('')+(cust?`<option value="${S.omDate}" selected>${fd(S.omDate)}</option>`:'')+'<option value="pick">Wybierz datę…</option>';})()}
