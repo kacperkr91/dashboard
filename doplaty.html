@@ -395,6 +395,8 @@ async function omWA(rez,apt,kind){
   catch(e){info.textContent='Nie udało się pobrać numeru – wpisz go ręcznie.';}
   upd();if(!inp.value)inp.focus();
 }
+async function omRemReset(rez,apt){if(!confirm('Wyzerować licznik przypomnień dla tej rezerwacji?'))return;
+  try{const d=await call('remindReset',{rez,apt});S.om=S.om.map(i=>(i.rez===rez&&i.apt===apt)?{...i,...d.item}:i);save();render();}catch(e){note(e.message);}}
 async function omMark(rez,apt,rem){
   const it=S.om.find(i=>i.rez===rez&&i.apt===apt);if(!it)return;
   try{
@@ -466,7 +468,7 @@ function renderOm(){
           :`<button class="btn" onclick="omEditOs(${a1},${a2})">✎ Osoby</button><button class="btn pri" onclick="omMsgSend(${a1},${a2},this)">Wiadomość ${omLangFor(r).toUpperCase()}</button>${it.sentAt?`<button class="btn" style="border-color:#b45309;color:#b45309" onclick="omMsgSend(${a1},${a2},this,true)">Przypomnij</button><button class="btn" style="border-color:#0369a1;color:#0369a1" onclick="omSMS(${a1},${a2})">SMS</button>`:''}<button class="btn" style="border-color:#16a34a;color:#15803d" onclick="omWA(${a1},${a2})">WhatsApp</button><button class="btn" onclick="lCopy(${ak},this)">Kopiuj link</button>${st==='todo'?`<button class="btn" onclick="lSent(${ak},true)">✓ Wysłano</button>`:`<button class="btn" onclick="lSent(${ak},false)">↺</button>`}${delBtn(key)}`;
         body=`<a class="url" href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.link)}</a>
           <div class="sub" style="margin-top:4px">${(+it.gcnt||0)>=Math.max(1,+it.osoby||1)?`Dane gości: ${+it.gcnt}/${+it.osoby||1} · ${esc(it.addr||'')}`:`<span style="color:#b45309">Dane gości: ${+it.gcnt||0}/${+it.osoby||1} – gość uzupełni je przez link</span>`}${it.nrPot?` · ${esc(it.nrPot)}`:''}</div>
-          ${it.status!=='PAID'?`<div class="sub" style="margin-top:2px">${(+it.opens||0)>0?`👁 otwarto ${fd(it.openedAt)} ${String(it.openedAt).slice(11,16)}${+it.opens>1?` · ${+it.opens}×`:''}`:'<span style="color:#94a3b8">👁 jeszcze nie otwierano</span>'}${(+it.reminds||0)>0?` · 🔔 przypomniano ${fd(it.remindedAt)} ${String(it.remindedAt).slice(11,16)}${+it.reminds>1?` (${+it.reminds}×)`:''}`:''}</div>`:''}
+          ${it.status!=='PAID'?`<div class="sub" style="margin-top:2px">${(+it.opens||0)>0?`👁 otwarto ${fd(it.openedAt)} ${String(it.openedAt).slice(11,16)}${+it.opens>1?` · ${+it.opens}×`:''}`:'<span style="color:#94a3b8">👁 jeszcze nie otwierano</span>'}${(+it.reminds||0)>0?` · 🔔 przypomniano ${fd(it.remindedAt)} ${String(it.remindedAt).slice(11,16)}${+it.reminds>1?` (${+it.reminds}×)`:''} <span class="cp" style="border:0;color:#b91c1c" onclick="omRemReset(${a1},${a2})">✕</span>`:''}</div>`:''}
           <div class="acts" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px"><span class="badge" style="background:${bg};color:${fg};align-self:center;margin-right:auto">${l}</span>${acts}</div>`;
       }
       return`<div class="card st-${st}"><div class="top"><div><div><span class="apt">${esc(r.apt)}</span> · ${r.gosc?`<span class="cp" data-t="${esc(r.gosc)}" onclick="cpT(this,event)">${esc(r.gosc)}</span>`:'—'}</div>
