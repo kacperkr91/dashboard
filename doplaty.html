@@ -507,14 +507,14 @@ function renderOm(){
   });
   const cnt={todo:0,sent:0,paid:0,all:prep.length};
   prep.forEach(p=>{if(p.st==='none'||p.st==='todo'||p.st==='failed')cnt.todo++;else if(p.st==='sent')cnt.sent++;else if(p.st==='paid')cnt.paid++;});
-  const vis=prep.filter(p=>S.omF==='all'||(S.omF==='todo'&&['none','todo','failed'].includes(p.st))||p.st===S.omF)
-    .sort((a,b)=>a.r.od.localeCompare(b.r.od)||a.r.apt.localeCompare(b.r.apt,'pl',{numeric:true}));
+  const byPaid=S.omF==='paid'&&!S.omDate;const vis=prep.filter(p=>S.omF==='all'||(S.omF==='todo'&&['none','todo','failed'].includes(p.st))||p.st===S.omF)
+    .sort((a,b)=>byPaid?String((b.it&&b.it.paidAt)||'').localeCompare(String((a.it&&a.it.paidAt)||''))||a.r.od.localeCompare(b.r.od):a.r.od.localeCompare(b.r.od)||a.r.apt.localeCompare(b.r.apt,'pl',{numeric:true}));
   const paidSum=prep.filter(p=>p.st==='paid').reduce((a,p)=>a+p.kw,0);
   const potSum=prep.reduce((a,p)=>a+(+p.kw||0),0),leftSum=Math.max(0,potSum-paidSum);const zl=v=>v.toFixed(2).replace('.',',')+' zł';
   const fb=(k,l)=>`<button class="btn" style="padding:6px 2px;line-height:1.15;font-size:12px;min-width:0;${S.omF===k?'background:#015605;color:#fff;border-color:#015605':''}" onclick="omSetF('${k}')">${l}<br><b style="font-size:16px">${cnt[k]}</b></button>`;
-  const dKey=p=>(S.omDate&&S.omDK==='out')?p.r.do:p.r.od;const byDay={};vis.forEach(p=>{(byDay[dKey(p)]=byDay[dKey(p)]||[]).push(p);});
+  const dKey=p=>byPaid?(String((p.it&&p.it.paidAt)||'').slice(0,10)||'0000-00-00'):(S.omDate&&S.omDK==='out')?p.r.do:p.r.od;const byDay={};vis.forEach(p=>{(byDay[dKey(p)]=byDay[dKey(p)]||[]).push(p);});
   const dn=k=>['nd','pn','wt','śr','cz','pt','sb'][new Date(k+'T00:00:00').getDay()];
-  const days=Object.keys(byDay).sort().map(day=>{
+  const days=Object.keys(byDay).sort((a,b)=>byPaid?b.localeCompare(a):a.localeCompare(b)).map(day=>{
     const cards=byDay[day].map(p=>{
       const{r,it,st,os,noce,kw,k}=p;const a1=arg(r.resId),a2=arg(r.apt),key='o:'+k;const ak=arg(key);
       const busy=S.omBusy===k;
@@ -536,7 +536,7 @@ function renderOm(){
         <div class="sub">${r.od<today&&today<=r.do?'<b style="color:#015605">w trakcie pobytu</b> · ':''}${r.kraj?esc(r.kraj)+' · ':''}${esc(r.kanal)} · <span class="cp" style="${otaUrl(r)?'color:#0369a1;border-bottom-color:#0369a1':''}" data-t="${esc(r.voucher||r.resId)}" onclick="openRes(this,event,${esc(JSON.stringify(r.resId))})">${esc(r.voucher||r.resId)}${otaUrl(r)?' ↗':''}</span> · ${fd(r.od)} → ${fd(r.do)} · ${noce} noc${noce===1?'':noce<5?'e':'y'} płatne · ${os} os.</div></div>
         <b style="white-space:nowrap">${kw.toFixed(2).replace('.',',')} zł</b></div>${body}</div>`;
     }).join('');
-    return`<div class="info" style="margin-top:12px"><b>${dn(day)} ${fd(day)}</b><span>opłacone ${byDay[day].filter(p=>p.st==='paid').length}/${byDay[day].length}</span></div>${cards}`;
+    return byPaid?`<div class="info" style="margin-top:12px"><b>${day==='0000-00-00'?'bez daty wpłaty':'wpłaty '+dn(day)+' '+fd(day)}</b><span>${byDay[day].length} · ${byDay[day].reduce((a,p)=>a+p.kw,0).toFixed(2).replace('.',',')} zł</span></div>${cards}`:`<div class="info" style="margin-top:12px"><b>${dn(day)} ${fd(day)}</b><span>opłacone ${byDay[day].filter(p=>p.st==='paid').length}/${byDay[day].length}</span></div>${cards}`;
   }).join('');
   return`<div style="display:grid;grid-template-columns:repeat(4,1fr);margin:2px 0 8px;gap:6px">${fb('todo','Do wysłania')}${fb('sent','Wysłano')}${fb('paid','Opłacone')}${fb('all','Wszystkie')}</div>
     <div style="display:flex;gap:8px;margin:0 0 8px">
