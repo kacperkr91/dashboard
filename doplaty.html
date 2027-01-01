@@ -69,6 +69,16 @@
 const PRESETS={early:{label:'Check-in',hours:{'14:00':50,'13:00':100},def:'14:00'},
                late:{label:'Check-out',hours:{'12:00':50,'13:00':100},def:'12:00'},
                inne:{label:'Inne',hours:{},def:''}};
+const AGATA_APT={'Plac Szczepański B41':'B41','Plac Szczepański C41':'C41','Wawel':'Wawel','Wawel II no.14':'Wawel II 14','Wawel II no.15':'Wawel II 15','Bronowicka':'Bronowicka'};
+const isAgata=apt=>Object.prototype.hasOwnProperty.call(AGATA_APT,apt);
+function agataTxt(){const f=S.form;if(!f)return'';const r=findRow(f.rez,f.apt);if(!r)return'';
+  const day=f.typ==='early'?r.od:r.do;const t0=new Date();const td=dk(t0),tm=dk(new Date(t0.getTime()+864e5));
+  const d=day===td?'dziś':day===tm?'jutro':fd(day);const k=f.kwota!==''&&f.kwota!=null?` (${String(f.kwota).replace('.',',')} zł)`:'';
+  const what=f.typ==='early'?`od ${f.godz}`:f.typ==='late'?`do ${f.godz}`:(f.wlasny||'dopłata');
+  return`${AGATA_APT[r.apt]} ${d} ${what}${k}?`;}
+async function askAgata(){const t=agataTxt();if(!t)return;
+  if(navigator.share&&/Mobi|iPhone|Android/i.test(navigator.userAgent)){try{await navigator.share({text:t});return;}catch(e){if(e&&e.name==='AbortError')return;}}
+  try{await navigator.clipboard.writeText(t);note('Skopiowano: '+t);}catch(e){prompt('Skopiuj:',t);}}
 const LS_DATA='dp_app_cache_v1';
 const pad=n=>String(n).padStart(2,'0');
 const dk=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -592,6 +602,7 @@ function render(){
         </div>
         <label>Opis (widzi gość)<input id="fo" value="${esc(f.opis)}" oninput="setO(this.value)"></label>
         <div class="row" style="justify-content:flex-end;margin-top:10px">
+          ${isAgata(r.apt)?`<button class="btn" style="margin-right:auto;border-color:#015605;color:#015605;font-weight:600" onclick="askAgata()">💬 Zapytaj Agatę</button>`:''}
           <button class="btn" onclick="closeForm()">Anuluj</button>
           <button class="btn pri" ${S.busy?'disabled':''} onclick="submit()">${S.busy?'Generuję…':'Generuj link'}</button>
         </div></div>`;
