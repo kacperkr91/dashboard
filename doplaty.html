@@ -41,6 +41,8 @@
   .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
   .apt{font-weight:700}
   .sub{font-size:12px;color:#64748b;margin-top:2px}
+  .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.chip{display:inline-flex;align-items:center;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
+  .dts{font-weight:700;font-size:14px;margin-top:3px}.dts span{font-weight:400;color:#64748b;font-size:13px}
   .omacts{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;align-items:center;margin-top:8px}.omacts .btn{padding:5px 9px;font-size:13px;border-radius:8px}
   .sendg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin-top:8px}.sendg .btn{padding:10px 6px;font-weight:600;white-space:nowrap}
   .btn{border:1px solid #cbd5e1;background:#fff;border-radius:9px;padding:8px 12px;font-size:14px;color:#0f172a}
@@ -414,6 +416,10 @@ function omSmsText(rez,apt){
   const ch=/booking/i.test(r.kanal)?'Booking.com':/airbnb/i.test(r.kanal)?'Airbnb':'';
   return T.t(plain(omSig(r.apt)),ch?T.app(ch):T.mail,k,during);
 }
+async function omChan(rez,apt,ch){try{const d=await call('chan',{rez,apt,ch});S.om=S.om.map(i=>(i.rez===rez&&i.apt===apt)?{...i,...d.item}:i);save();render();}catch(e){note(e.message);}}
+function chMap(s){const m={};String(s||'').split(';').forEach(kv=>{const i=kv.indexOf('=');if(i>0)m[kv.slice(0,i)]=kv.slice(i+1);});return m;}
+const tm_=v=>`${fd(v)} ${String(v).slice(11,16)}`;
+const chip=(bg,fg,t)=>`<span class="chip" style="background:${bg};color:${fg}">${t}</span>`;
 async function omSend(rez,apt){
   const it=S.om.find(i=>i.rez===rez&&i.apt===apt);const rem=!!(it&&it.sentAt);
   const m=omMsg(rez,apt,rem);if(!m||!m.text)return;const st=rem?omSmsText(rez,apt):'';const sp=st?smsParts(st):null;
@@ -435,9 +441,9 @@ async function omSend(rez,apt){
   const close=()=>ov.remove();q('#waX').onclick=close;ov.onclick=e=>{if(e.target===ov)close();};
   const en=(a,h)=>{if(!a)return;if(h){a.href=h;a.style.opacity=1;a.style.pointerEvents='auto';}else{a.removeAttribute('href');a.style.opacity=.4;a.style.pointerEvents='none';}};
   const upd=()=>{const n=omPhoneNorm(inp.value,r&&r.kraj);en(wa,n&&('https://wa.me/'+n+'?text='+encodeURIComponent(m.text)));en(sm,n&&st&&('sms:+'+n+(/iPhone|iPad|iPod|Mac/i.test(navigator.userAgent)?'&':'?')+'body='+encodeURIComponent(st)));};
-  inp.oninput=upd;wa.onclick=()=>{omMark(rez,apt,rem);setTimeout(close,300);};if(sm)sm.onclick=()=>{omMark(rez,apt,true);setTimeout(close,300);};
-  q('#goCP').onclick=async()=>{if(mob){try{await navigator.share({title:m.subj,text:m.text});omMark(rez,apt,rem);close();}catch(e){}return;}
-    try{await navigator.clipboard.writeText(m.text);q('#goCP').textContent='✓ Skopiowano';omMark(rez,apt,rem);setTimeout(close,700);}catch(e){prompt('Skopiuj:',m.text);}};
+  inp.oninput=upd;wa.onclick=()=>{omMark(rez,apt,rem);omChan(rez,apt,'WA');setTimeout(close,300);};if(sm)sm.onclick=()=>{omMark(rez,apt,true);omChan(rez,apt,'SMS');setTimeout(close,300);};
+  q('#goCP').onclick=async()=>{if(mob){try{await navigator.share({title:m.subj,text:m.text});omMark(rez,apt,rem);omChan(rez,apt,'TXT');close();}catch(e){}return;}
+    try{await navigator.clipboard.writeText(m.text);q('#goCP').textContent='✓ Skopiowano';omMark(rez,apt,rem);omChan(rez,apt,'TXT');setTimeout(close,700);}catch(e){prompt('Skopiuj:',m.text);}};
   upd();
   try{const d=await call('phone',{rez});if(d&&d.phone){if(!inp.value.trim())inp.value=d.phone;info.textContent='Numer z Previo – sprawdź.';}else info.textContent='Brak numeru w Previo – wpisz z kierunkowym (potrzebny tylko do WhatsApp/SMS).';}
   catch(e){info.textContent='Nie udało się pobrać numeru – wpisz ręcznie.';}
@@ -573,13 +579,23 @@ function renderOm(){
           :it.status==='MANUAL'?ed+cp
           :ed+cp+(st==='todo'?`<button class="btn" onclick="lSent(${ak},true)">✓ Wysłano</button>`:`<button class="btn" title="Cofnij oznaczenie wysłania" onclick="lSent(${ak},false)">↺</button>`)+delBtn(key);
         const send=(it.status==='PAID'||it.status==='MANUAL')?'':`<div class="sendg">${it.sentAt?`<button class="btn pri" style="background:#b45309;border-color:#b45309" onclick="omSend(${a1},${a2})">🔔 Przypomnij</button>`:`<button class="btn pri" onclick="omSend(${a1},${a2})">💬 Wyślij link · ${omLangFor(r).toUpperCase()}</button>`}</div>`;
-        body=`<a class="url" href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.link)}</a>
-          <div class="sub" style="margin-top:4px">${(+it.gcnt||0)>=Math.max(1,+it.osoby||1)?`Dane gości: ${+it.gcnt}/${+it.osoby||1} · ${esc(it.addr||'')}`:`<span style="color:#b45309">Dane gości: ${+it.gcnt||0}/${+it.osoby||1} – gość uzupełni je przez link</span>`}${it.nrPot?` · ${esc(it.nrPot)}`:''}</div>
-          ${it.status!=='PAID'?`<div class="sub" style="margin-top:2px">${(+it.opens||0)>0?`👁 otwarto ${fd(it.openedAt)} ${String(it.openedAt).slice(11,16)}${+it.opens>1?` · ${+it.opens}×`:''}`:'<span style="color:#94a3b8">👁 jeszcze nie otwierano</span>'}${(+it.reminds||0)>0?` · 🔔 przypomniano ${fd(it.remindedAt)} ${String(it.remindedAt).slice(11,16)}${+it.reminds>1?` (${+it.reminds}×)`:''} <span class="cp" style="border:0;color:#b91c1c" onclick="omRemReset(${a1},${a2})">✕</span>`:''}</div>`:''}
+        const ok=(+it.gcnt||0)>=Math.max(1,+it.osoby||1),chs=chMap(it.chans);
+        const chips=[
+          r.od<today&&today<=r.do?chip('#dcfce7','#166534',r.do===today?'🏠 w trakcie · wyjazd dziś':'🏠 w trakcie pobytu'):'',
+          ok?chip('#dcfce7','#166534',`✓ dane ${+it.gcnt}/${+it.osoby||1}`):chip('#fef3c7','#92400e',`📝 dane ${+it.gcnt||0}/${+it.osoby||1}`),
+          it.status==='PAID'?'':(+it.opens||0)>0?chip('#e0f2fe','#075985',`👁 otwarto ${+it.opens>1?+it.opens+'× · ':''}${tm_(it.openedAt)}`):chip('#f1f5f9','#64748b','👁 nie otwierano'),
+          chs.WA?chip('#dcfce7','#15803d',`WhatsApp ✓ ${tm_(chs.WA)}`):'',
+          chs.SMS?chip('#e0f2fe','#0369a1',`SMS ✓ ${tm_(chs.SMS)}`):'',
+          chs.TXT?chip('#f1f5f9','#334155',`📋 tekst ✓ ${tm_(chs.TXT)}`):'',
+          !chs.WA&&!chs.SMS&&!chs.TXT&&(+it.reminds||0)>0?chip('#ffedd5','#9a3412',`🔔 przypomniano ${tm_(it.remindedAt)}`):'',
+          (chs.WA||chs.SMS||chs.TXT||(+it.reminds||0)>0)&&it.status!=='PAID'?`<span class="cp" style="border:0;color:#b91c1c;font-size:13px;align-self:center" title="Wyczyść informację o wysyłce" onclick="omRemReset(${a1},${a2})">✕</span>`:''
+        ].join('');
+        body=`<div class="chips">${chips}</div>${ok&&it.addr?`<div class="sub" style="margin-top:4px">${esc(it.addr)}${it.nrPot?` · ${esc(it.nrPot)}`:''}</div>`:''}
           <div class="acts omacts"><span class="badge" style="background:${bg};color:${fg};align-self:center;margin-right:auto">${l}</span>${acts}</div>${send}`;
       }
-      return`<div class="card st-${st}"><div class="top"><div><div><span class="apt">${esc(r.apt)}</span> · ${r.gosc?`<span class="cp" data-t="${esc(r.gosc)}" onclick="cpT(this,event)">${esc(r.gosc)}</span>`:'—'}</div>
-        <div class="sub">${r.od<today&&today<=r.do?'<b style="color:#015605">w trakcie pobytu</b> · ':''}${r.kraj?(flag(r.kraj)?`<span title="${esc(r.kraj)}" style="font-size:15px">${flag(r.kraj)}</span>`:esc(r.kraj))+' · ':''}${esc(r.kanal)} · <span class="cp" style="${otaUrl(r)?'color:#0369a1;border-bottom-color:#0369a1':''}" data-t="${esc(r.voucher||r.resId)}" onclick="openRes(this,event,${esc(JSON.stringify(r.resId))})">${esc(r.voucher||r.resId)}${otaUrl(r)?' ↗':''}</span> · ${fd(r.od)} → ${fd(r.do)} · ${noce} noc${noce===1?'':noce<5?'e':'y'} płatne · ${os} os.</div></div>
+      return`<div class="card st-${st}"><div class="top"><div><div><span class="apt">${esc(r.apt)}</span> · ${r.gosc?`<span class="cp" data-t="${esc(r.gosc)}" onclick="cpT(this,event)">${esc(r.gosc)}</span>`:'—'}${r.kraj&&flag(r.kraj)?` <span title="${esc(r.kraj)}">${flag(r.kraj)}</span>`:r.kraj?` <span class="sub">${esc(r.kraj)}</span>`:''}</div>
+        <div class="dts">${fd(r.od)} → ${fd(r.do)}${st==='none'&&r.od<today&&today<=r.do?' <b style="color:#015605;font-size:12px">· w trakcie pobytu</b>':''} <span>· ${os} os. · ${noce} noc${noce===1?' płatna':noce<5?'e płatne':'y płatnych'}</span></div>
+        <div class="sub" style="margin:0">${esc(r.kanal)} · <span class="cp" style="${otaUrl(r)?'color:#0369a1;border-bottom-color:#0369a1':''}" data-t="${esc(r.voucher||r.resId)}" onclick="openRes(this,event,${esc(JSON.stringify(r.resId))})">${esc(r.voucher||r.resId)}${otaUrl(r)?' ↗':''}</span></div></div>
         <b style="white-space:nowrap">${kw.toFixed(2).replace('.',',')} zł</b></div>${body}</div>`;
     }).join('');
     return byPaid?`<div class="info" style="margin-top:12px"><b>${day==='0000-00-00'?'bez daty wpłaty':'wpłaty '+dn(day)+' '+fd(day)}</b><span>${byDay[day].length} · ${byDay[day].reduce((a,p)=>a+p.kw,0).toFixed(2).replace('.',',')} zł</span></div>${cards}`:`<div class="info" style="margin-top:12px"><b>${dn(day)} ${fd(day)}</b><span>opłacone ${byDay[day].filter(p=>p.st==='paid').length}/${byDay[day].length}</span></div>${cards}`;
