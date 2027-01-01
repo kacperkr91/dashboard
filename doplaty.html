@@ -543,7 +543,7 @@ function renderOm(){
   const today=dk(new Date());
   const end=dk(new Date(Date.now()+S.omDays*864e5));
   const q=norm(S.omQ.trim());
-  let list=rows().filter(r=>(S.omDate&&S.omDK==='out'?r.do>=today:r.do>today)&&r.do>OM_START);
+  let list=rows().filter(r=>r.do>OM_START&&((S.omDate&&S.omDK==='out'?r.do>=today:r.do>today)||(()=>{const it=omItem(r);return !!(it&&(it.link||it.status));})()));
   if(q)list=list.filter(r=>norm(`${r.gosc} ${r.resId} ${r.voucher} ${r.apt}`).includes(q)||(q.replace(/\s/g,'').length>=4&&`${r.resId}|${r.voucher}`.toLowerCase().includes(q.replace(/\s/g,''))));
   if(S.omDate)list=list.filter(r=>S.omDK==='out'?r.do===S.omDate:r.od===S.omDate);
   const prep=list.map(r=>{
