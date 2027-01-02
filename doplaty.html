@@ -490,25 +490,55 @@ function omMsgSend(rez,apt,btn,rem){
   const copy=()=>{if(navigator.clipboard)navigator.clipboard.writeText(m.text).then(done).catch(()=>prompt('Skopiuj:',m.text));else prompt('Skopiuj:',m.text);};
   if(navigator.share&&/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent))navigator.share({title:m.subj,text:m.text}).then(()=>omMark(rez,apt,rem)).catch(()=>{});else copy();
 }
+/* Płatność poza SumUp: dane do wiadomości BLIK / przelew. Dopóki w numerze konta są X, kopiowanie przelewu jest zablokowane. */
+const OM_ALT={blik:'+48 888 488 519',name:'Old Town Vistula Premium Apartments',iban:'50 2530 0008 2097 1085 2181 0001',bic:'NESBPLPW'};
+const OM_ALT_TXT={
+ pl:{b:'Opłatę miejscową proszę wysłać BLIKIEM na telefon:',p:'Opłatę miejscową proszę wysłać przelewem:',ph:'Numer telefonu',to:'Odbiorca',ac:'Numer konta',am:'Kwota',ti:'Tytuł',da:'Proszę też uzupełnić dane gości (płatność online można pominąć):'},
+ en:{b:'Please send the city tax by BLIK phone transfer (Polish banking app required):',p:'Please send the city tax by bank transfer:',ph:'Phone number',to:'Recipient',ac:'Account (IBAN)',am:'Amount',ti:'Payment title',da:'Please also enter the guest details (you can skip the online payment):'},
+ de:{b:'Bitte senden Sie die Kurtaxe per BLIK-Telefonüberweisung (polnische Banking-App erforderlich):',p:'Bitte senden Sie die Kurtaxe per Banküberweisung:',ph:'Telefonnummer',to:'Empfänger',ac:'Konto (IBAN)',am:'Betrag',ti:'Verwendungszweck',da:'Bitte geben Sie auch die Gästedaten ein (die Online-Zahlung können Sie überspringen):'},
+ ua:{b:'Будь ласка, надішліть туристичний збір через BLIK на номер телефону (потрібен додаток польського банку):',p:'Будь ласка, надішліть туристичний збір банківським переказом:',ph:'Номер телефону',to:'Отримувач',ac:'Рахунок (IBAN)',am:'Сума',ti:'Призначення платежу',da:'Будь ласка, вкажіть також дані гостей (онлайн-оплату можна пропустити):'},
+ ar:{b:'يُرجى إرسال رسوم السياحة عبر تحويل BLIK إلى رقم الهاتف (يتطلب تطبيق بنك بولندي):',p:'يُرجى إرسال رسوم السياحة عبر تحويل بنكي:',ph:'رقم الهاتف',to:'المستفيد',ac:'رقم الحساب (IBAN)',am:'المبلغ',ti:'عنوان التحويل',da:'يُرجى أيضاً إدخال بيانات الضيوف (يمكنكم تخطي الدفع عبر الإنترنت):'}};
+function omAltMsg(rez,apt,kind,os){
+  const r=findRow(rez,apt),it=S.om.find(i=>i.rez===rez&&i.apt===apt);if(!r||!it)return'';
+  const L1=OM_ALT_TXT[omLangFor(r)]?omLangFor(r):'en',A=OM_ALT_TXT[L1];
+  const k=(os*omNights(r.od,r.do)*OM_RATE).toFixed(2).replace(/\.00$/,'');
+  const l=[kind==='blik'?A.b:A.p,'',`${A.to}: ${OM_ALT.name}`];
+  if(kind==='blik')l.push(`${A.ph}: ${OM_ALT.blik}`);
+  else{l.push(`${A.ac}: ${L1==='pl'?'':'PL'}${OM_ALT.iban}`);if(L1!=='pl')l.push(`BIC/SWIFT: ${OM_ALT.bic}`);}
+  l.push(`${A.am}: ${k} ${L1==='pl'?'zł':'PLN'}`,`${A.ti}: Opłata miejscowa ${r.voucher||r.resId}`);
+  if(it.link&&(+it.gcnt||0)<os)l.push('',A.da,it.link+(it.link.includes('?')?'&':'?')+'l='+({ua:'uk'}[L1]||L1));
+  return l.join('\n');
+}
 function omEdit(rez,apt){
   const it=S.om.find(i=>i.rez===rez&&i.apt===apt);if(!it)return;const r=findRow(rez,apt);
   const curM=it.status==='MANUAL'?(it.pay||'BLIK'):'SUMUP',curOs=+it.osoby||1;
   const ov=document.createElement('div');
   ov.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
   const opt=(v,l)=>`<option value="${v}"${curM===v?' selected':''}>${l}</option>`;
-  ov.innerHTML=`<div style="background:#fff;border-radius:14px;padding:18px;width:100%;max-width:360px;box-shadow:0 10px 30px rgba(0,0,0,.25);font:14px/1.45 "DM Sans",system-ui,sans-serif">
+  ov.innerHTML=`<div style="background:#fff;border-radius:14px;padding:18px;width:100%;max-width:360px;max-height:100%;overflow:auto;box-sizing:border-box;box-shadow:0 10px 30px rgba(0,0,0,.25);font:14px/1.45 "DM Sans",system-ui,sans-serif">
     <div style="font-weight:700;margin-bottom:10px">Edytuj – ${esc(r?r.apt:apt)}${r&&r.gosc?' · '+esc(r.gosc):''}</div>
     <label class="sub" style="display:block;margin:0 0 4px">Liczba osób opłacanych</label>
     <input id="edOs" type="number" inputmode="numeric" min="1" value="${curOs}" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px;margin-bottom:10px">
     <label class="sub" style="display:block;margin:0 0 4px">Forma płatności</label>
     <select id="edPay" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px;background:#fff">${opt('SUMUP','SumUp – link do płatności kartą')}${opt('BLIK','BLIK – już zapłacone')}${opt('PRZELEW','Przelew – już zapłacone')}${opt('GOTOWKA','Gotówka – już zapłacone')}</select>
     <div class="sub" id="edInfo" style="margin:8px 0 0"></div>
+    ${curM==='SUMUP'?`<div style="border-top:1px solid #e2e8f0;margin-top:12px;padding-top:10px"><div class="sub" style="margin:0 0 6px">Gość nie chce płacić przez SumUp? Wiadomość (${omLangFor(r).toUpperCase()}):</div>
+      <div style="display:flex;gap:8px"><button class="btn" id="edB" style="flex:1">BLIK</button><button class="btn" id="edP" style="flex:1">Przelew</button></div>
+      <div id="edAlt" style="display:none"><textarea id="edMsg" dir="auto" rows="9" style="width:100%;box-sizing:border-box;margin-top:8px;padding:10px;border:1px solid #cbd5e1;border-radius:10px;font:13px/1.45 inherit;font-family:inherit"></textarea>
+      <div class="sub" id="edWarn" style="display:none;color:#b91c1c;margin:4px 0 0">Brak numeru konta – uzupełnij przed wysłaniem.</div>
+      <button class="btn pri" id="edCp" style="width:100%;margin-top:6px">Kopiuj wiadomość</button></div></div>`:''}
     <div style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="edX" style="flex:1">Anuluj</button><button class="btn pri" id="edOk" style="flex:2">Zapisz</button></div></div>`;
   document.body.appendChild(ov);
   const os=ov.querySelector('#edOs'),pay=ov.querySelector('#edPay'),info=ov.querySelector('#edInfo'),ok=ov.querySelector('#edOk');
   const upd=()=>{const n=Math.max(0,parseInt(os.value,10)||0),kw=n*omNights(r.od,r.do)*OM_RATE;
     info.innerHTML=(pay.value==='SUMUP'?'Gość płaci kartą przez link. ':'<b style="color:#166534">Link SumUp zostanie wyłączony.</b> Gość zobaczy, że opłata jest uregulowana, i poda tylko dane gości. ')+`Kwota: <b>${kw.toFixed(2).replace('.',',')} zł</b>. Link dla gościa się nie zmienia.`;};
-  os.oninput=upd;pay.onchange=upd;upd();
+  let alt='';const q=x=>ov.querySelector(x);
+  const showAlt=kd=>{if(!q('#edB'))return;if(kd)alt=kd;if(!alt)return;const t=omAltMsg(rez,apt,alt,Math.max(1,parseInt(os.value,10)||1)),miss=alt==='przelew'&&/XXXX/.test(t);
+    q('#edAlt').style.display='';q('#edMsg').value=t;q('#edWarn').style.display=miss?'':'none';q('#edCp').disabled=miss;q('#edCp').style.opacity=miss?.4:1;
+    [['#edB','blik'],['#edP','przelew']].forEach(([b,v])=>{q(b).style.cssText='flex:1;'+(alt===v?'background:#015605;color:#fff;border-color:#015605':'');});};
+  if(q('#edB')){q('#edB').onclick=()=>showAlt('blik');q('#edP').onclick=()=>showAlt('przelew');
+    q('#edCp').onclick=async()=>{const t=q('#edMsg').value;try{await navigator.clipboard.writeText(t);q('#edCp').textContent='✓ Skopiowano';setTimeout(()=>{if(q('#edCp'))q('#edCp').textContent='Kopiuj wiadomość';},1200);}catch(e){prompt('Skopiuj:',t);}};}
+  os.oninput=()=>{upd();showAlt();};pay.onchange=upd;upd();
   const close=()=>ov.remove();ov.querySelector('#edX').onclick=close;ov.onclick=e=>{if(e.target===ov)close();};
   ok.onclick=async()=>{
     const n=parseInt(os.value,10);if(!(n>0))return note('Podaj liczbę osób większą od 0.');
