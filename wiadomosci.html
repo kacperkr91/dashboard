@@ -107,7 +107,7 @@ const fl=k=>k&&flag(k)?` <span title="${esc(k)}" role="img" aria-label="${esc(k)
 const PO={pl:'po polsku',en:'po angielsku',de:'po niemiecku',uk:'po ukraińsku'};
 const LANG={pl:'Polski',en:'English',de:'Deutsch',uk:'Українська'};
 const ST={'WYSYŁANIE':['Wysyłam…','#fef3c7','#92400e'],'ZAPISUJĘ':['Zapisuję…','#fef3c7','#92400e'],'WYSŁANO':['Wysłano','#dcfce7','#166534'],'PLAN':['Zaplanowane','#e0e7ff','#3730a3'],'KOLEJKA':['Zaraz wyjdzie','#fef3c7','#92400e'],'WYSYŁAM':['Niepewne','#fee2e2','#991b1b'],
-  'BŁĄD':['Błąd','#fee2e2','#991b1b'],'BRAK E-MAILA':['Brak e-maila','#fee2e2','#991b1b'],'POMINIĘTO':['Pominięto','#e2e8f0','#334155'],'WYŁĄCZONA':['Kampania wyłączona','#e2e8f0','#334155'],
+  'BŁĄD':['Błąd','#fee2e2','#991b1b'],'BRAK E-MAILA':['Brak e-maila','#fee2e2','#991b1b'],'POMINIĘTO':['Pominięto','#e2e8f0','#334155'],'PRZEDŁUŻENIE':['Przedłużenie, bez kodu','#ccfbf1','#0f766e'],'WYŁĄCZONA':['Kampania wyłączona','#e2e8f0','#334155'],
   'MINĘŁO':['Nie wysłano, termin minął','#e2e8f0','#334155'],'PRZED STARTEM':['Sprzed włączenia','#e2e8f0','#334155'],'STOP':['Wstrzymane','#e2e8f0','#334155'],'WHATSAPP':['WhatsApp','#dcfce7','#166534']};
 const KANAL={'Booking.com':['#dbeafe','#1d4ed8'],'Airbnb':['#ffe4e6','#be123c'],'Profitroom':['#f3e8ff','#7e22ce'],'Własna':['#ccfbf1','#0f766e']};
 const BK_HOTEL=[[/^L25/i,'16659749'],[/Szczepa/i,'14913110'],[/^Wawel II/i,'10808380'],[/^Wawel/i,'9344019'],[/^Bronowicka/i,'6090213'],[/^Stawowa/i,'2325984'],[/./,'5830998']];
@@ -191,7 +191,7 @@ const DNI=['niedziela','poniedziałek','wtorek','środa','czwartek','piątek','s
 function idzDzien(d){S.f='day';S.q='';S.day=!d||d===S.d.teraz.slice(0,10)?'':d;render();}
 function przyj(n){const a=n%10,b=n%100;return n+(n===1?' przyjazd':a>1&&a<5&&(b<12||b>14)?' przyjazdy':' przyjazdów');}
 function skrot(l){const c={};l.forEach(r=>{if(!r.w.length){const k=r.kanal==='Airbnb'?'Airbnb (szablon w Airbnb)':'bez kampanii';c[k]=(c[k]||0)+1;}
-    r.w.forEach(w=>{const k=ZLE.includes(w.st)?'do sprawdzenia':w.st==='WYSŁANO'?(jestTest(w)?'test':'wysłane'):w.st==='PLAN'||w.st==='KOLEJKA'?'zaplanowane':w.st==='POMINIĘTO'?'pominięte':'poza aplikacją';c[k]=(c[k]||0)+1;});});
+    r.w.forEach(w=>{const k=ZLE.includes(w.st)?'do sprawdzenia':w.st==='WYSŁANO'?(jestTest(w)?'test':'wysłane'):w.st==='PLAN'||w.st==='KOLEJKA'?'zaplanowane':w.st==='POMINIĘTO'?'pominięte':w.st==='PRZEDŁUŻENIE'?'przedłużenia':'poza aplikacją';c[k]=(c[k]||0)+1;});});
   return Object.keys(c).map(k=>`${k}: <b>${c[k]}</b>`).join(' · ');}
 function vDzis(){
   const dz0=S.d.teraz.slice(0,10),q=norm(S.q.trim()),jutro=dodajD(dz0,1),dzien=S.day||dz0;
@@ -210,7 +210,7 @@ function vDzis(){
     const w=r.w.map(w=>{const k=K(w.k),z=A(w.k,r.comId,r.obkId);
       const kiedy=w.st==='PLAN'?dt(w.start):w.czas?dt(w.czas):'';
       return`<div class="msg"><div class="row sp"><div><div>${esc(k.nazwa)}</div>${r.kanal==='Airbnb'?'':`<div class="sub">${esc(PO[r.lang]||r.lang)}</div>`}</div><span class="row">${w.st==='WYSŁANO'&&jestTest(w)?'<span class="badge" style="background:#fef3c7;color:#92400e">Test, tylko do Ciebie</span>':badge(w.st)}<span class="sub">${kiedy}</span></span></div>
-        ${w.info&&w.st!=='WYSŁANO'?`<div class="sub">${esc(w.info)}</div>`:''}
+        ${w.info&&w.st!=='WYSŁANO'&&w.st!=='PRZEDŁUŻENIE'?`<div class="sub">${esc(w.info)}</div>`:''}
         ${w.wa?`<div class="sub">WhatsApp: ${w.wa.test?'test do Ciebie':'wysłano'} ${dt(w.wa.czas)}</div>`:''}
         <div class="row akc" style="justify-content:flex-end;margin-top:6px"><button class="btn s" onclick="podglad(${z})">Podgląd</button><button class="btn s" onclick="whats(${z})">WhatsApp</button>
         ${w.st==='WYSYŁANIE'||w.st==='ZAPISUJĘ'?'':w.st==='WYSŁANO'?`<button class="btn s" onclick="pytaj(${z},true)">Wyślij ponownie</button>`:`<button class="btn s" onclick="pytaj(${z},false)">Wyślij teraz</button>`}
@@ -218,6 +218,7 @@ function vDzis(){
     const air=r.kanal==='Airbnb',kc=KANAL[r.kanal]||KANAL['Własna'];
     h+=`<div class="card ${r.w.some(x=>ZLE.includes(x.st))?'bad':''}" style="border-left:5px solid ${kc[1]}"><div class="row sp" style="flex-wrap:nowrap;align-items:flex-start"><div><b>${esc(r.apt)}</b> · ${esc(r.gosc||'—')}${fl(r.kraj)}${lampka(r.kraj)}</div>${kanalIk(r.kanal)}</div>
       <div class="sub">${nrLink(r.nr,r.kanal,r.apt)} · ${dz(r.od)} → ${dz(r.do)}${r.created.slice(0,10)===r.od.slice(0,10)?' · <b style="color:#c2410c">dziś na dziś</b>':''}</div>${S.sort==='nowe'?`<div class="sub">zarezerwowano ${dt(r.created)}</div>`:''}
+      ${r.przedl?`<div class="sub"><b style="color:#0f766e">Przedłużenie:</b> ten sam gość zostaje w apartamencie${air?', ale kod i tak idzie z szablonu Airbnb':''}</div>`:''}
       <div class="sub" style="word-break:break-all">${esc(r.emaile||(air?'Kod idzie z szablonu w Airbnb':'brak e-maila'))}</div>
       ${w||(r.kanal==='Airbnb'?waAirbnb(r):'<div class="msg sub">Żadna kampania nie obejmuje tej rezerwacji.</div>')}</div>`;
   });
