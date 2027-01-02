@@ -38,6 +38,7 @@
   .card.st-paid{background:#dcfce7;border-left-color:#16a34a}
   .card.st-sent{background:#fefce8;border-left-color:#eab308}
   .card.st-todo{border-left-color:#818cf8}
+  .card.st-nopay{background:#f3e8ff;border-left-color:#9333ea}
   .card.st-failed{background:#fef2f2;border-left-color:#dc2626}
   .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
   .apt{font-weight:700}
@@ -198,6 +199,8 @@ async function sent(id,on){
   try{const d=await call('dpSent',{id,v:on?'1':'0'});S.items=S.items.map(x=>x.id===id?d.item:x);save();}catch(e){note(e.message);}
   render();
 }
+/* Gość podał dane wszystkich osób, ale nie zapłacił */
+const omNoPay=it=>!!(it&&it.link&&!['PAID','MANUAL','OTA'].includes(it.status)&&(+it.gcnt||0)>=Math.max(1,+it.osoby||1));
 function status(it){
   if(it.status==='PAID')return['Opłacone','#dcfce7','#166534','paid'];
   if(it.status==='MANUAL')return['Opłacone · '+({BLIK:'BLIK',PRZELEW:'przelew',GOTOWKA:'gotówka'}[it.pay]||it.pay),'#dcfce7','#166534','paid'];
@@ -602,7 +605,7 @@ function renderOm(){
       let body='';
       if(busy)body='<div class="sub" style="margin-top:8px">Generuję link…</div>';
       else if(st==='none')body=`<div class="row" style="justify-content:space-between;margin-top:8px"><label class="sub" style="margin:0">Osoby opłacane <input type="number" inputmode="numeric" min="0" value="${os}" onchange="omSetOs(${a1},${a2},this.value)" style="width:56px;padding:6px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px"></label><button class="btn pri" onclick="omGen(${a1},${a2},false)">Generuj link</button></div>`;
-      else if(st==='failed')body=`<div class="sub" style="color:#991b1b;margin-top:6px">${it.status==='EXPIRED'?'Link SumUp wygasł – gość już nie zapłaci przez stary link.':'Płatność w SumUp nie przeszła (np. odrzucona karta) – stary link już nie działa.'} Wygeneruj nowy i wyślij go gościowi.</div><div class="row" style="justify-content:space-between;align-items:center;margin-top:8px"><span class="badge" style="background:#fee2e2;color:#991b1b">${it.status==='EXPIRED'?'Wygasło':'Nieudana płatność'}</span><button class="btn pri" onclick="omGen(${a1},${a2},true)">Generuj ponownie</button></div>`;
+      else if(st==='failed')body=`<div class="sub" style="color:#991b1b;margin-top:6px">${it.status==='EXPIRED'?'Link SumUp wygasł – gość już nie zapłaci przez stary link.':'Płatność w SumUp nie przeszła (np. odrzucona karta) – stary link już nie działa.'} Wygeneruj nowy i wyślij go gościowi.</div><div class="row" style="justify-content:space-between;align-items:center;margin-top:8px"><span class="badge" style="background:#fee2e2;color:#991b1b">${it.status==='EXPIRED'?'Wygasło':'Nieudana płatność'}</span>${omNoPay(it)?chip('#9333ea','#fff',`💳 dane ${+it.gcnt}/${+it.osoby||1} · brak opłaty`):''}<button class="btn pri" onclick="omGen(${a1},${a2},true)">Generuj ponownie</button></div>`;
       else{
         const[l,bg,fg]=status(it);
         const ed=`<button class="btn" onclick="omEdit(${a1},${a2})">✎ Edytuj</button>`,cp=`<button class="btn" onclick="lCopy(${ak},this)">🔗 Link</button>`;
@@ -613,7 +616,7 @@ function renderOm(){
         const ok=(+it.gcnt||0)>=Math.max(1,+it.osoby||1),chs=chMap(it.chans);
         const chips=[
           r.od<today&&today<=r.do?chip('#dcfce7','#166534',r.do===today?'🏠 wyjazd dziś':'🏠 w trakcie pobytu'):'',
-          ok?chip('#dcfce7','#166534',`✓ dane ${+it.gcnt}/${+it.osoby||1}`):chip('#fef3c7','#92400e',`📝 dane ${+it.gcnt||0}/${+it.osoby||1}`),
+          omNoPay(it)?chip('#9333ea','#fff',`💳 dane ${+it.gcnt}/${+it.osoby||1} · brak opłaty`):ok?chip('#dcfce7','#166534',`✓ dane ${+it.gcnt}/${+it.osoby||1}`):chip('#fef3c7','#92400e',`📝 dane ${+it.gcnt||0}/${+it.osoby||1}`),
           it.status==='PAID'?'':(+it.opens||0)>0?chip('#e0f2fe','#075985',`👁 otwarto${+it.opens>1?' '+it.opens+'×':''}`).replace('</span>',`</span>`).replace('>👁 ',` title="otwarto ${tm_(it.openedAt)}">👁 `)+'':chip('#f1f5f9','#64748b','👁 nie otwierano'),
           it.status!=='PAID'&&it.status!=='MANUAL'&&!chs.WA&&!chs.SMS&&!chs.TXT&&(+it.reminds||0)>0?chip('#ffedd5','#9a3412',`🔔 przypomniano ${tm_(it.remindedAt)}`):'',
         ].join('');
@@ -621,7 +624,7 @@ function renderOm(){
         body=`<div class="omchips">${chips}</div>${chRow?`<div class="omchips">${chRow}</div>`:''}${ok&&it.addr?`<div class="sub" style="margin-top:4px">${esc(it.addr)}${it.nrPot?` · ${esc(it.nrPot)}`:''}</div>`:''}
           <div class="acts omacts"><span class="badge" style="background:${bg};color:${fg};align-self:center;margin-right:auto">${l}</span>${acts}</div>${send}`;
       }
-      return`<div class="card st-${st}"><div class="top"><div><div><span class="apt">${esc(r.apt)}</span> · ${r.gosc?`<span class="cp" data-t="${esc(r.gosc)}" onclick="cpT(this,event)">${esc(r.gosc)}</span>`:'—'}${r.kraj&&flag(r.kraj)?` <span title="${esc(r.kraj)}">${flag(r.kraj)}</span>`:r.kraj?` <span class="sub">${esc(r.kraj)}</span>`:''}</div>
+      return`<div class="card st-${st!=='failed'&&omNoPay(it)?'nopay':st}"><div class="top"><div><div><span class="apt">${esc(r.apt)}</span> · ${r.gosc?`<span class="cp" data-t="${esc(r.gosc)}" onclick="cpT(this,event)">${esc(r.gosc)}</span>`:'—'}${r.kraj&&flag(r.kraj)?` <span title="${esc(r.kraj)}">${flag(r.kraj)}</span>`:r.kraj?` <span class="sub">${esc(r.kraj)}</span>`:''}</div>
         <div class="dts">${fd(r.od)} → ${fd(r.do)}${st==='none'&&r.od<today&&today<=r.do?' <b style="color:#015605;font-size:12px">· w trakcie pobytu</b>':''} <span>· ${os} os. · ${noce} noc${noce===1?' płatna':noce<5?'e płatne':'y płatnych'}</span></div>
         <div class="sub" style="margin:0">${esc(r.kanal)} · <span class="cp" style="${otaUrl(r)?'color:#0369a1;border-bottom-color:#0369a1':''}" data-t="${esc(r.voucher||r.resId)}" onclick="openRes(this,event,${esc(JSON.stringify(r.resId))})">${esc(r.voucher||r.resId)}${otaUrl(r)?' ↗':''}</span></div></div>
         <b style="white-space:nowrap">${kw.toFixed(2).replace('.',',')} zł</b></div>${body}</div>`;
