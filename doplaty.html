@@ -615,7 +615,7 @@ function renderOm(){
         const send=(it.status==='PAID'||it.status==='MANUAL')?'':`<div class="sendg">${it.sentAt?`<button class="btn pri" style="background:#b45309;border-color:#b45309" onclick="omSend(${a1},${a2})">🔔 Przypomnij</button>`:`<button class="btn pri" onclick="omSend(${a1},${a2})">💬 Wyślij link · ${omLangFor(r).toUpperCase()}</button>`}</div>`;
         const ok=(+it.gcnt||0)>=Math.max(1,+it.osoby||1),chs=chMap(it.chans);
         const chips=[
-          r.od<today&&today<=r.do?chip('#dcfce7','#166534',r.do===today?'🏠 wyjazd dziś':'🏠 w trakcie pobytu'):'',
+          r.od<today&&today<=r.do?chip('#dcfce7','#166534',r.do===today?'🏠 wyjazd dziś':'🏠 w trakcie pobytu'):r.od===today?chip('#ede9fe','#5b21b6','🔑 przyjazd dziś'):'',
           omNoPay(it)?chip('#9333ea','#fff',`💳 dane ${+it.gcnt}/${+it.osoby||1} · brak opłaty`):ok?chip('#dcfce7','#166534',`✓ dane ${+it.gcnt}/${+it.osoby||1}`):chip('#fef3c7','#92400e',`📝 dane ${+it.gcnt||0}/${+it.osoby||1}`),
           it.status==='PAID'?'':(+it.opens||0)>0?chip('#e0f2fe','#075985',`👁 otwarto${+it.opens>1?' '+it.opens+'×':''}`).replace('</span>',`</span>`).replace('>👁 ',` title="otwarto ${tm_(it.openedAt)}">👁 `)+'':chip('#f1f5f9','#64748b','👁 nie otwierano'),
           it.status!=='PAID'&&it.status!=='MANUAL'&&!chs.WA&&!chs.SMS&&!chs.TXT&&(+it.reminds||0)>0?chip('#ffedd5','#9a3412',`🔔 przypomniano ${tm_(it.remindedAt)}`):'',
