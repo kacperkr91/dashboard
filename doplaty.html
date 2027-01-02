@@ -591,7 +591,7 @@ function renderOm(){
   });
   const cnt={todo:0,sent:0,paid:0,all:prep.length};
   prep.forEach(p=>{if(p.st==='none'||p.st==='todo'||p.st==='failed')cnt.todo++;else if(p.st==='sent')cnt.sent++;else if(p.st==='paid')cnt.paid++;});
-  const byPaid=S.omF==='paid'&&!S.omDate;const vis=prep.filter(p=>S.omF==='all'||(S.omF==='todo'&&['none','todo','failed'].includes(p.st))||p.st===S.omF)
+  const byPaid=S.omF==='paid';const vis=prep.filter(p=>S.omF==='all'||(S.omF==='todo'&&['none','todo','failed'].includes(p.st))||p.st===S.omF)
     .sort((a,b)=>byPaid?String((b.it&&b.it.paidAt)||'').localeCompare(String((a.it&&a.it.paidAt)||''))||a.r.od.localeCompare(b.r.od):a.r.od.localeCompare(b.r.od)||a.r.apt.localeCompare(b.r.apt,'pl',{numeric:true}));
   const paidSum=prep.filter(p=>p.st==='paid').reduce((a,p)=>a+p.kw,0);
   const potSum=prep.reduce((a,p)=>a+(+p.kw||0),0),leftSum=Math.max(0,potSum-paidSum);const zl=v=>v.toFixed(2).replace('.',',')+' zł';
