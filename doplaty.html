@@ -29,6 +29,7 @@
   .dayrow{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}.dayrow input[type=date].hd{flex:1;min-width:0}
   .seg button.on{background:#fff;color:#015605;font-weight:700}
   .hb{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:10px;padding:7px 11px;font-size:15px}
+  .spin{display:inline-block;box-sizing:border-box;width:15px;height:15px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;vertical-align:-2px;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
   input[type=date].hd{border:0;border-radius:10px;padding:6px 8px;font-size:14px;background:#fff;color:#0f172a}
   .search{width:100%;margin-top:8px;border:0;border-radius:10px;padding:10px 12px;font-size:15px}
   main{padding:10px 10px calc(30px + env(safe-area-inset-bottom))}
@@ -664,7 +665,7 @@ function render(){
   }).join('');
   const paid=S.items.filter(it=>it.status==='PAID'&&list.some(r=>r.resId===it.rez&&r.apt===it.apt)).reduce((a,it)=>a+(+it.kwota||0),0);
   app.innerHTML=`<header>
-    <div class="brand"><span class="bside"></span><img src="otvpay-logo-w.png?v=2" alt="OTV Pay"><span class="bside" style="justify-content:flex-end"><button class="hb" onclick="boot()" title="Odśwież">${S.loading||S.checking?'…':'↻'}</button><button class="hb" onclick="resetCfg()" title="Ustawienia">⚙</button></span></div><h1><div class="seg big tabs2"><button class="${S.app==='dp'?'on':''}" onclick="setApp('dp')">Dopłaty</button><button class="${S.app==='om'?'on':''}" onclick="setApp('om')">Opłata turystyczna</button></div></h1>
+    <div class="brand"><span class="bside"></span><img src="otvpay-logo-w.png?v=2" alt="OTV Pay"><span class="bside" style="justify-content:flex-end"><button class="hb" onclick="boot()" title="Odśwież">${S.loading||S.checking?`<span class="spin" role="status" aria-label="Odświeżanie" style="animation-delay:-${Date.now()%800}ms"></span>`:'↻'}</button><button class="hb" onclick="resetCfg()" title="Ustawienia">⚙</button></span></div><h1><div class="seg big tabs2"><button class="${S.app==='dp'?'on':''}" onclick="setApp('dp')">Dopłaty</button><button class="${S.app==='om'?'on':''}" onclick="setApp('om')">Opłata turystyczna</button></div></h1>
     ${S.app==='om'?`
     <input id="oq" class="search" type="search" placeholder="Szukaj: nazwisko, imię, nr rezerwacji" value="${esc(S.omQ)}" oninput="omSetQ(this.value)">`:`
     <div class="row" style="justify-content:space-between">
