@@ -43,6 +43,7 @@
   .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
   .apt{font-weight:700}
   .sub{font-size:12px;color:#64748b;margin-top:2px}
+  @keyframes blinkRed{0%,100%{background:#fff;border-color:#fca5a5;color:#991b1b}50%{background:#dc2626;border-color:#dc2626;color:#fff}}.btn.blinkRed{animation:blinkRed 1.2s ease-in-out infinite!important}
   .omchips{display:flex;flex-wrap:nowrap;gap:4px;margin-top:5px;overflow-x:auto;scrollbar-width:none}.omchips::-webkit-scrollbar{display:none}.omchip{display:inline-flex;align-items:center;font-size:12px;font-weight:600;line-height:1.5;padding:1px 8px;flex:none;border-radius:999px;white-space:nowrap;border:0;margin:0}
   .dts{font-weight:700;font-size:14px;margin-top:3px}.dts span{font-weight:400;color:#64748b;font-size:13px}
   .omacts{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;align-items:center;margin-top:8px}.omacts .btn{padding:5px 9px;font-size:13px;border-radius:8px}
@@ -595,7 +596,8 @@ function renderOm(){
     .sort((a,b)=>byPaid?String((b.it&&b.it.paidAt)||'').localeCompare(String((a.it&&a.it.paidAt)||''))||a.r.od.localeCompare(b.r.od):a.r.od.localeCompare(b.r.od)||a.r.apt.localeCompare(b.r.apt,'pl',{numeric:true}));
   const paidSum=prep.filter(p=>p.st==='paid').reduce((a,p)=>a+p.kw,0);
   const potSum=prep.reduce((a,p)=>a+(+p.kw||0),0),leftSum=Math.max(0,potSum-paidSum);const zl=v=>v.toFixed(2).replace('.',',')+' zł';
-  const fb=(k,l)=>`<button class="btn" style="padding:6px 2px;line-height:1.15;font-size:12px;min-width:0;${S.omF===k?'background:#015605;color:#fff;border-color:#015605':''}" onclick="omSetF('${k}')">${l}<br><b style="font-size:16px">${cnt[k]}</b></button>`;
+  const urgent=rows().filter(r=>r.od<=today&&r.do>today&&r.do>OM_START&&omNights(r.od,r.do)>0).filter(r=>{const it=omItem(r);const st=it&&it.link?status(it)[3]:'none';return st==='none'||st==='todo'||st==='failed';}).length;
+  const fb=(k,l)=>`<button class="btn${k==='todo'&&urgent?' blinkRed':''}" title="${k==='todo'&&urgent?urgent+' rez. z przyjazdem dziś lub w trakcie pobytu bez wysłanego linku':''}" style="padding:6px 2px;line-height:1.15;font-size:12px;min-width:0;${S.omF===k?'background:#015605;color:#fff;border-color:#015605':''}" onclick="omSetF('${k}')">${l}<br><b style="font-size:16px">${cnt[k]}</b></button>`;
   const dKey=p=>byPaid?(String((p.it&&p.it.paidAt)||'').slice(0,10)||'0000-00-00'):(S.omDate&&S.omDK==='out')?p.r.do:p.r.od;const byDay={};vis.forEach(p=>{(byDay[dKey(p)]=byDay[dKey(p)]||[]).push(p);});
   const dn=k=>['nd','pn','wt','śr','cz','pt','sb'][new Date(k+'T00:00:00').getDay()];
   const days=Object.keys(byDay).sort((a,b)=>byPaid?b.localeCompare(a):a.localeCompare(b)).map(day=>{
