@@ -90,6 +90,8 @@
   .lz{position:relative;top:-1.6px;border:0;background:none;padding:6px;margin:-9px -6px -9px 0;cursor:pointer;vertical-align:middle;line-height:0}.lz .kr{display:inline-block;width:18px;height:18px;box-shadow:0 0 0 1.5px #f59e0b,0 0 10px 3px rgba(255,179,0,.75);animation-name:miglz}
   @keyframes miglz{50%{opacity:.45}}
   .przedl{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;background:#ffd84d;color:#422006;border-radius:8px;padding:8px 12px;margin-top:8px;font-size:14px}.przedl b{letter-spacing:.04em}.prze{background:#fdba74;color:#431407}
+  .wej{display:flex;align-items:center;gap:7px;margin-top:6px;font-size:13px;color:#64748b}.wej i{width:9px;height:9px;border-radius:50%;border:1.5px solid #94a3b8;flex:none}.wej.ok{color:#166534}.wej.ok i{background:#16a34a;border-color:#16a34a}
+  .zam{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;align-items:center;margin:10px 0}
   [hidden]{display:none!important}
   .wt{width:100%;height:38vh;font-size:15px;border:1px solid #cbd5e1;border-radius:9px;padding:9px;background:#f0fdf4}
   div.wt{white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere}
@@ -187,6 +189,11 @@ const badge=(st)=>{const[l,b,f]=ST[st]||[st,'#e2e8f0','#334155'];return`<span cl
 
 /* ── Goście ── */
 const ZLE=['BŁĄD','BRAK E-MAILA','WYSYŁAM'];
+// Zamek TTLock: pierwsze otwarcie kodem gościa w dniu przyjazdu.
+const wejscie=r=>{if(!r.zamek||(r.ruch&&r.ruch.st==='PRZEDŁUŻENIE'))return'';const dz0=S.d.teraz.slice(0,10),d=r.od.slice(0,10),tt=S.d.tt||{};
+  if(r.wszedl)return`<div class="wej ok"><i></i>W apartamencie od <b>${r.wszedl.slice(0,10)===d?r.wszedl.slice(11,16):dt(r.wszedl)}</b></div>`;
+  if(d>dz0||d<dodajD(dz0,-1)||d<(tt.od||'')||r.do<=S.d.teraz)return'';
+  return`<div class="wej"><i></i>${tt.blad?'Nie mogę sprawdzić zamka':'Jeszcze nie wszedł kodem'}</div>`;};
 const pasek=r=>{const u=r.ruch,air=r.kanal==='Airbnb';if(!u)return'';
   if(u.st==='PRZEDŁUŻENIE')return`<div class="przedl"><b>PRZEDŁUŻENIE</b><span>ten sam gość zostaje${air?', ale kod idzie z szablonu Airbnb':''}</span></div>`;
   const w=r.w.find(w=>w.st==='PLAN');
@@ -224,7 +231,7 @@ function vDzis(){
     h+=`<div class="card ${r.w.some(x=>ZLE.includes(x.st))?'bad':''}" style="border-left:5px solid ${kc[1]}"><div class="row sp" style="flex-wrap:nowrap;align-items:flex-start"><div><b>${esc(r.apt)}</b> · ${esc(r.gosc||'—')}${fl(r.kraj)}${lampka(r.kraj)}</div>${kanalIk(r.kanal)}</div>
       <div class="sub">${nrLink(r.nr,r.kanal,r.apt)} · ${dz(r.od)} → ${dz(r.do)}${r.created.slice(0,10)===r.od.slice(0,10)?' · <b style="color:#c2410c">dziś na dziś</b>':''}</div>${S.sort==='nowe'?`<div class="sub">zarezerwowano ${dt(r.created)}</div>`:''}
       <div class="sub" style="word-break:break-all">${esc(r.emaile||(air?'Kod idzie z szablonu w Airbnb':'brak e-maila'))}</div>
-      ${pasek(r)}
+      ${pasek(r)}${wejscie(r)}
       ${w||(r.kanal==='Airbnb'?waAirbnb(r):'<div class="msg sub">Żadna kampania nie obejmuje tej rezerwacji.</div>')}</div>`;
   });
   return`<input id="q" class="in" style="margin:0 0 8px" type="search" placeholder="Szukaj: gość, nr rezerwacji, apartament" value="${esc(S.q)}" oninput="szukaj('q',this.value)">
@@ -421,12 +428,28 @@ function vUst(){const u=S.d.ust;if(!S.swieze)return'<div class="empty">Ładowani
     <button class="btn pri" onclick="ustaw()">Zapisz</button></div>
   <div class="card"><b>Kody do apartamentów</b><p class="sub">Trafiają do wiadomości w miejsce pola <code>{{kod}}</code> i na stronę dla serwisu.</p>
     <div class="g2">${S.d.apt.slice().sort((a,b)=>natural(a.nazwa,b.nazwa)).map(a=>`<label>${esc(a.nazwa)}<input class="in kod" data-o="${esc(a.obkId)}" value="${esc(a.kod)}" autocomplete="off"></label>`).join('')}</div><button class="btn pri" onclick="ustawKody()">Zapisz kody</button></div>
+  ${zamkiUst()}
   <div class="card"><b>Kody dla serwisu</b><p class="sub">Osobna strona: apartament i kod do drzwi. Kto ma link, ten widzi kody, więc wysyłaj go tylko serwisowi.</p>
     <div id="serwis"></div>
     <div class="sub" style="margin-top:12px">Które apartamenty widzi serwis (kliknij, żeby ukryć lub pokazać)</div>
     <div class="rooms" id="su"></div>
     <label style="margin-top:12px">Krótka notatka pod nazwą apartamentu (niekonieczna)<select class="in" id="sa" onchange="notatka()">${S.d.apt.slice().sort((a,b)=>natural(a.nazwa,b.nazwa)).map(a=>`<option value="${esc(a.obkId)}">${esc(a.nazwa)}${a.info?' ✎':''}</option>`).join('')}</select><textarea id="si" class="in" rows="3" placeholder="np. gdzie jest skrytka"></textarea></label><button class="btn" onclick="zapiszNotatke()">Zapisz notatkę</button></div>
   <button class="btn" onclick="act('Pobieram…',()=>call('odswiez'),'Pobrano z Previo')">Pobierz teraz z Previo</button> <button class="btn" onclick="rozlacz()">Zmień URL lub klucz</button>`;}
+/* Zamki TTLock */
+function zamkiUst(){const z=S.d.tt;if(!z)return'';
+  if(!z.polaczone)return`<div class="card"><b>Zamki TTLock</b><p class="sub">Pokazują, czy gość już wszedł. Client ID i Client Secret są na euopen.ttlock.com po kliknięciu aplikacji OTV Connect. Login i hasło: te z aplikacji TTLock w telefonie, na koncie z zamkami.</p>
+    <form autocomplete="off" onsubmit="event.preventDefault();ttPolacz()"><label>Client ID<input class="in" id="tI" autocomplete="off"></label><label>Client Secret<input class="in" id="tS" type="password" autocomplete="new-password"></label>
+    <label>Login do aplikacji TTLock (e-mail lub telefon)<input class="in" id="tL" autocomplete="off"></label><label>Hasło do aplikacji TTLock<input class="in" id="tH" type="password" autocomplete="new-password"></label>
+    <p class="sub">Dane trafiają tylko do Twojego skryptu Google. Hasła skrypt nie zapisuje.</p><button class="btn pri">Połącz</button></form></div>`;
+  const ap=S.d.apt.slice().sort((a,b)=>natural(a.nazwa,b.nazwa));
+  return`<div class="card"><b>Zamki TTLock</b> <span class="badge" style="background:#dcfce7;color:#166534">połączone</span>${z.blad?`<div class="warn">${esc(z.blad)}</div>`:''}<p class="sub">Przypisz zamek do apartamentu. Gościa rozpoznajemy po kodzie z listy powyżej.</p>
+    <div class="zam">${z.zamki.slice().sort((a,b)=>natural(a.nazwa,b.nazwa)).map(x=>`<span>${esc(x.nazwa)}<span class="sub" style="display:block">${x.bateria===''?'':`<span style="${x.bateria<20?'color:#b91c1c;font-weight:700':''}">bateria ${x.bateria}%</span>`}${x.bramka===0?' · bez bramki':''}</span></span><select class="in zm" style="margin:0" data-id="${esc(x.id)}" aria-label="Apartament dla zamka ${esc(x.nazwa)}"><option value="">nie dotyczy</option>${ap.map(a=>`<option value="${esc(a.obkId)}" ${a.obkId===x.obkId?'selected':''}>${esc(a.nazwa)}</option>`).join('')}</select>`).join('')||'<span class="sub">To konto TTLock nie ma zamków.</span>'}</div>
+    <div class="row"><button class="btn pri" onclick="ttMapa()">Zapisz</button><button class="btn" onclick="ttRob('ttOdswiez',{},'Pobieram zamki…','Pobrano listę zamków')">Odśwież listę</button><button class="btn del" onclick="ttRob('ttOdlacz',{},'Odłączam…','Odłączono')">Odłącz</button></div></div>`;}
+// Bez act(): przy błędzie wpisane dane mają zostać w polach.
+async function ttRob(akcja,dane,start,ok){if(S.ttTrwa)return;S.ttTrwa=true;toast(start);
+  try{await call(akcja,dane);S.wer++;S.d=await call('boot');S.wer++;render();toast(ok);}catch(e){toast('Nie udało się: '+e.message);}S.ttTrwa=false;}
+function ttPolacz(){const v=i=>el(i).value,d={id:v('tI'),sekret:v('tS'),login:v('tL'),haslo:v('tH')};if(Object.values(d).some(x=>!x.trim()))return toast('Wypełnij wszystkie cztery pola');ttRob('ttPolacz',d,'Łączę z TTLock…','Połączono z TTLock');}
+function ttMapa(){const mapa={};document.querySelectorAll('.zm').forEach(s=>{mapa[s.dataset.id]=s.value;});ttRob('ttMapa',{mapa},'Zapisuję…','Zapisano');}
 /* Strona dla serwisu: jeden tajny link i lista widocznych apartamentów */
 const linkSerwis=()=>S.sl?new URL('serwis.html',location.href).href.replace(/[?#].*/,'')+'#'+((ls('wd_url').match(/\/s\/([^/]+)\/exec/)||[])[1]||'')+'.'+S.sl:'';
 async function kopiuj(t,ok){try{await navigator.clipboard.writeText(t);toast(ok);}catch(e){S.mod={h:`<p>Skopiuj ręcznie:</p><textarea class="in" rows="5" readonly>${esc(t)}</textarea><button class="btn" onclick="zamknij()">Zamknij</button>`};modal();}}
