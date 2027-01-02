@@ -571,7 +571,7 @@ function renderOm(){
       let body='';
       if(busy)body='<div class="sub" style="margin-top:8px">Generuję link…</div>';
       else if(st==='none')body=`<div class="row" style="justify-content:space-between;margin-top:8px"><label class="sub" style="margin:0">Osoby opłacane <input type="number" inputmode="numeric" min="0" value="${os}" onchange="omSetOs(${a1},${a2},this.value)" style="width:56px;padding:6px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px"></label><button class="btn pri" onclick="omGen(${a1},${a2},false)">Generuj link</button></div>`;
-      else if(st==='failed')body=`<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn pri" onclick="omGen(${a1},${a2},true)">Generuj ponownie</button></div>`;
+      else if(st==='failed')body=`<div class="sub" style="color:#991b1b;margin-top:6px">${it.status==='EXPIRED'?'Link SumUp wygasł – gość już nie zapłaci przez stary link.':'Płatność w SumUp nie przeszła (np. odrzucona karta) – stary link już nie działa.'} Wygeneruj nowy i wyślij go gościowi.</div><div class="row" style="justify-content:space-between;align-items:center;margin-top:8px"><span class="badge" style="background:#fee2e2;color:#991b1b">${it.status==='EXPIRED'?'Wygasło':'Nieudana płatność'}</span><button class="btn pri" onclick="omGen(${a1},${a2},true)">Generuj ponownie</button></div>`;
       else{
         const[l,bg,fg]=status(it);
         const ed=`<button class="btn" onclick="omEdit(${a1},${a2})">✎ Edytuj</button>`,cp=`<button class="btn" onclick="lCopy(${ak},this)">🔗 Link</button>`;
