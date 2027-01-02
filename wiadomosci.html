@@ -134,7 +134,7 @@ const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||'';localSt
 const dt=s=>s?`${s.slice(8,10)}.${s.slice(5,7)} ${s.slice(11,16)}`:'';
 const dz=s=>`${s.slice(8,10)}.${s.slice(5,7)}`;
 const natural=(a,b)=>String(a).localeCompare(String(b),'pl',{numeric:true});
-const S={tab:'dzis',d:null,q:'',hq:'',f:'day',day:'',busy:'',err:'',ed:null,mod:null,load:false,ts:0,wer:0,swieze:true};
+const S={tab:'dzis',d:null,q:'',hq:'',f:'day',day:'',busy:'',err:'',ed:null,mod:null,load:false,ts:0,wer:0,swieze:true,sort:ls('wd_sort')||''};
 
 async function call(action,p={}){
   const url=ls('wd_url'),k=ls('wd_key');let t;
@@ -200,7 +200,7 @@ function vDzis(){
   else if(S.f==='zle')l=l.filter(r=>r.w.some(w=>ZLE.includes(w.st)));
   else if(S.f==='day')l=l.filter(r=>r.od.slice(0,10)===dzien);
   else l=l.filter(r=>r.od.slice(0,10)>=dz0);
-  l.sort((a,b)=>a.od.slice(0,10).localeCompare(b.od.slice(0,10))||natural(a.apt,b.apt));
+  l.sort((a,b)=>a.od.slice(0,10).localeCompare(b.od.slice(0,10))||(S.sort==='nowe'?b.created.localeCompare(a.created):0)||natural(a.apt,b.apt));
   const ile=d=>S.d.rez.filter(r=>r.od.slice(0,10)===d).length,ostatni=S.d.rez.reduce((a,r)=>r.od.slice(0,10)>a?r.od.slice(0,10):a,dz0);
   const zle=S.d.rez.filter(r=>r.w.some(w=>ZLE.includes(w.st))).length;
   let day='',h='';
@@ -217,14 +217,14 @@ function vDzis(){
         ${['PLAN','KOLEJKA','BRAK E-MAILA','BŁĄD','WYSYŁAM'].includes(w.st)?`<button class="btn s" onclick="pomin(${z},false)">Pomiń</button>`:w.st==='POMINIĘTO'?`<button class="btn s" onclick="pomin(${z},true)">Cofnij</button>`:''}</div></div>`;}).join('');
     const air=r.kanal==='Airbnb',kc=KANAL[r.kanal]||KANAL['Własna'];
     h+=`<div class="card ${r.w.some(x=>ZLE.includes(x.st))?'bad':''}" style="border-left:5px solid ${kc[1]}"><div class="row sp" style="flex-wrap:nowrap;align-items:flex-start"><div><b>${esc(r.apt)}</b> · ${esc(r.gosc||'—')}${fl(r.kraj)}${lampka(r.kraj)}</div>${kanalIk(r.kanal)}</div>
-      <div class="sub">${nrLink(r.nr,r.kanal,r.apt)} · ${dz(r.od)} → ${dz(r.do)}${r.created.slice(0,10)===r.od.slice(0,10)?' · <b style="color:#c2410c">dziś na dziś</b>':''}</div>
+      <div class="sub">${nrLink(r.nr,r.kanal,r.apt)} · ${dz(r.od)} → ${dz(r.do)}${r.created.slice(0,10)===r.od.slice(0,10)?' · <b style="color:#c2410c">dziś na dziś</b>':''}</div>${S.sort==='nowe'?`<div class="sub">zarezerwowano ${dt(r.created)}</div>`:''}
       <div class="sub" style="word-break:break-all">${esc(r.emaile||(air?'Kod idzie z szablonu w Airbnb':'brak e-maila'))}</div>
       ${w||(r.kanal==='Airbnb'?waAirbnb(r):'<div class="msg sub">Żadna kampania nie obejmuje tej rezerwacji.</div>')}</div>`;
   });
   return`<input id="q" class="in" style="margin:0 0 8px" type="search" placeholder="Szukaj: gość, nr rezerwacji, apartament" value="${esc(S.q)}" oninput="szukaj('q',this.value)">
     <div class="dni"><button class="btn ${!q&&S.f==='day'&&dzien===dz0?'on':''}" onclick="idzDzien('')">Dziś <b>${ile(dz0)}</b></button><button class="btn ${!q&&S.f==='day'&&dzien===jutro?'on':''}" onclick="idzDzien('${jutro}')">Jutro <b>${ile(jutro)}</b></button>
       <span class="kal ${!q&&S.f==='day'&&dzien!==dz0&&dzien!==jutro?'on':''}"><button aria-label="Poprzedni dzień" onclick="idzDzien('${dodajD(dzien,-1)}')">‹</button><input type="date" aria-label="Wybierz dzień" value="${dzien}" onchange="this.value&&idzDzien(this.value)"><button aria-label="Następny dzień" onclick="idzDzien('${dodajD(dzien,1)}')">›</button></span></div>
-    <div class="row" style="margin-top:6px"><button class="btn s ${!q&&S.f==='all'?'on':''}" onclick="S.f='all';S.q='';render()">Wszystkie od dziś</button><button class="btn s ${!q&&S.f==='zle'?'on':''}" ${zle?'style="border-color:#dc2626"':''} onclick="S.f='zle';S.q='';render()">Do sprawdzenia <b>${zle}</b></button></div>
+    <div class="row" style="margin-top:6px"><button class="btn s ${!q&&S.f==='all'?'on':''}" onclick="S.f='all';S.q='';render()">Wszystkie od dziś</button><button class="btn s ${!q&&S.f==='zle'?'on':''}" ${zle?'style="border-color:#dc2626"':''} onclick="S.f='zle';S.q='';render()">Do sprawdzenia <b>${zle}</b></button><button class="btn s ${S.sort==='nowe'?'on':''}" style="margin-left:auto" aria-pressed="${S.sort==='nowe'}" title="W każdym dniu najpierw ostatnio zrobione rezerwacje" onclick="S.sort=S.sort==='nowe'?'':'nowe';ls('wd_sort',S.sort);render()">↓ Najnowsze</button></div>
     ${h||`<div class="empty">${q?'Nic nie znaleziono.':S.f==='zle'?'Wszystko w porządku.':S.f==='day'?(dzien>ostatni?`Lista sięga teraz do ${dz(ostatni)}. Późniejsze przyjazdy pojawią się bliżej terminu.`:`Brak przyjazdów ${dz(dzien)}.`):'Brak rezerwacji.'}</div>`}`;
 }
 let qt;function szukaj(k,v){S[k]=v;clearTimeout(qt);qt=setTimeout(()=>{render();const e=document.getElementById(k);if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},200);}
